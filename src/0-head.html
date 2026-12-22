@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>Light Speed</title>
+<meta name="claude:search" content="An educational 3D space flight simulator. You launch a rocket from Earth, push the throttle up to almost the speed of light, and watch the trip from the cockpit, from a chase camera, or through a telescope on Earth. It passes real objects such as the Moon, Jupiter, Saturn and Voyager 1 on the way to Proxima Centauri, and shows time dilation, light delay and redshift. Also includes a guided tour, race, twin paradox experiment and quiz.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Jost:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#08090b;--panel:#101215;--line:#2b2f35;--ink:#f1efe8;--dim:#a9adb3;--hot:#ff6a35;--hot-ink:#1b0a02;--head:Jost,Futura,"Century Gothic",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template-rows:minmax(0,1fr) auto;-webkit-user-select:none;user-select:none}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:1px solid var(--line);border-radius:4px;min-height:40px;padding:0 14px;cursor:pointer;transition:background .15s,border-color .15s;touch-action:manipulation}
+button:hover{border-color:#6a7078;background:#1c1f24}
+button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
+.go{background:var(--hot);border-color:var(--hot);color:var(--hot-ink);font-weight:600}
+.go:hover{background:#ff8557;border-color:#ff8557}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+h1,h2,h3{font-family:var(--head);font-weight:500;line-height:1.08;margin:0}
+p{margin:0}
+[hidden]{display:none!important}
+#stage{position:relative;overflow:hidden;background:#030406}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+.pane{position:absolute;overflow:hidden;pointer-events:none}
+#split{position:absolute;background:var(--ink);opacity:.5;pointer-events:none}
+.shade{position:absolute;inset:0}
+#scope{background:radial-gradient(circle closest-side at 50% 50%,transparent 93%,#0a0b0d 95%,#0a0b0d 97%,#1b1e22 97.4%,#0a0b0d 99%,#060708 100%)}
+#cross{position:absolute;inset:0;width:100%;height:100%;opacity:.34}
+#paneB.thin>*:not(#scope){display:none!important}#paneB.low #eBar,#paneB.low #cross,#paneB.low #e4{display:none!important}
+.read{position:absolute;display:grid;gap:1px;max-width:330px;text-shadow:0 0 6px #000,0 1px 2px #000;font-size:14px;color:#dcdfe3}
+.read b{color:var(--ink);font-weight:500;font-size:16px}
+.read h3{font-size:18px;color:var(--ink);margin-bottom:3px}
+#eSeen{left:16px;top:66px}#eNow{right:16px;top:66px;text-align:right;justify-items:end}
+#eBar{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);width:min(82%,460px);height:54px;font-size:13px;color:var(--dim)}
+#eBar i{position:absolute;top:26px;height:2px;left:0;right:0;background:#5a6068}
+#eBar span{position:absolute;top:20px;width:14px;height:14px;margin-left:-7px;border-radius:50%;border:2px solid var(--ink);background:#08090b;transition:none}
+#eBar span.now{background:var(--hot);border-color:var(--hot)}
+#eBar span.home{background:#5ca0ff;border-color:#5ca0ff;left:0}
+#eBar em{position:absolute;font-style:normal;white-space:nowrap;text-shadow:0 0 5px #000}
+.tag{position:absolute;left:0;top:0;white-space:nowrap;font-size:14px;line-height:1.2;text-shadow:0 0 5px #000,0 0 2px #000;padding-left:12px;border-left:1px solid #c9ccd0;will-change:transform}
+.tag small{display:block;font-size:13px;color:#c0c4c9}
+.tag.sky{border-color:#6c7787;color:#aab6c8}
+#top{position:absolute;left:0;right:0;top:0;padding:12px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;pointer-events:none}
+#top>*{pointer-events:auto}
+#brand{font:500 20px var(--head);text-shadow:0 0 8px #000}
+#views{display:flex;background:#0b0c0ee0;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+#views button{border:0;border-radius:0;min-height:38px}
+#tools{display:flex;gap:6px}
+#tools button{background:#0b0c0ee0;min-height:40px}
+#title{position:absolute;left:max(5vw,16px);top:50%;transform:translateY(-50%);width:min(430px,46%);display:grid;gap:16px;text-shadow:0 1px 14px #20344a90}
+#title h1{font-size:clamp(40px,7vw,84px);letter-spacing:-.02em;line-height:.92}
+#title p{font-size:18px;max-width:34ch}
+#title div{display:flex;flex-wrap:wrap;gap:10px}
+#title button{min-height:48px;padding:0 20px}
+#title button:not(.go){background:#0b0c0ecc}
+#count{position:absolute;inset:0;display:grid;place-items:center;font:500 min(34vh,200px) var(--head);pointer-events:none;text-shadow:0 0 40px #0007}
+#acts{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 12px;pointer-events:none}
+#acts button{pointer-events:auto;background:#0b0c0ee0;min-height:44px}
+#acts .go{background:var(--hot)}
+#acts .go:hover{background:#ff8557}
+#say{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);width:min(620px,calc(100% - 32px));text-align:center;font-size:19px;line-height:1.35;text-shadow:0 0 8px #000,0 0 3px #000;text-wrap:balance;pointer-events:none}
+#say span{background:#07080acc;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:3px 10px;border-radius:3px}
+#stage.e #say{bottom:132px}
+#card{position:absolute;right:16px;top:70px;width:290px;background:#0d0f12ee;border:1px solid var(--line);border-radius:6px;padding:14px;display:grid;gap:9px;font-size:15px;max-height:calc(100% - 140px);overflow:auto}
+#card.left{right:auto;left:16px}
+#card header{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center}
+#card canvas{width:84px;height:84px}
+#card h2{font-size:25px}
+#card small{color:var(--dim);font-size:14px}
+#card dl,.dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+dt{color:var(--dim)}dd{margin:0;text-align:right}
+#card button{position:absolute;right:6px;top:6px;min-height:32px;width:32px;padding:0;border:0}
+#console{background:var(--panel);border-top:1px solid var(--line);padding:0 16px 12px}
+#route{position:relative;height:56px;margin:0 22px}
+#route .rail{position:absolute;left:0;right:0;top:19px;height:2px;background:#444a52}
+#route .done{position:absolute;left:0;top:19px;height:2px;background:var(--hot)}
+#route button{position:absolute;top:0;transform:translateX(-50%);border:0;background:none;padding:29px 0 0;min-height:54px;width:7.6%;font-size:13px;line-height:1.05;color:var(--dim);display:block;white-space:nowrap}
+#route button::before{content:"";position:absolute;left:50%;top:15px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#8d939b;box-shadow:0 0 0 3px var(--panel)}
+#route button:hover,#route button.on{color:var(--ink)}
+#route button:hover::before,#route button.on::before{background:var(--ink)}
+#route .mk{position:absolute;top:20px;left:0;pointer-events:none}
+#route .mk::before{content:"";position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--hot);border:3px solid var(--panel)}
+#route .mk.seen::before{background:var(--panel);border:2px solid var(--ink);left:-7px;top:-7px;width:14px;height:14px}
+#route .mk.msg::before{width:8px;height:8px;left:-4px;top:-4px;border:0;background:#ffe08a;box-shadow:0 0 8px #ffe08a}
+#dash{display:grid;grid-template-columns:196px minmax(0,2.2fr) minmax(290px,1fr);gap:26px;align-items:start;border-top:1px solid var(--line);padding-top:10px}
+#speed strong{font:500 42px/1 var(--head);display:block;white-space:nowrap}
+#speed strong small{font:500 16px Barlow,sans-serif;color:var(--ink);display:block;margin:1px 0 3px}
+#speed span{display:block;color:var(--dim);font-size:15px;white-space:nowrap}
+.row{display:flex;align-items:center;gap:10px;justify-content:space-between}
+label{font-size:15px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;margin:0;background:none;display:block;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--hot) var(--p,0%),#3c4249 var(--p,0%))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--hot) var(--p,0%),#3c4249 var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:28px;margin-top:-11px;border-radius:3px;background:var(--ink);border:0;box-shadow:inset 0 0 0 4px var(--ink),inset 0 0 0 8px #888}
+input[type=range]::-moz-range-thumb{width:18px;height:28px;border-radius:3px;background:var(--ink);border:0}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:1 0 auto;min-height:34px;padding:0 7px;font-size:14px}
+#len{display:grid;grid-template-columns:auto minmax(40px,1fr) auto;gap:1px 12px;align-items:center;font-size:14px;color:var(--dim);margin-top:5px}
+#len b{font-weight:500;color:var(--ink);text-align:right;white-space:nowrap}
+#len div{height:5px;border-radius:3px;background:#23272d;overflow:hidden}
+#len i{display:block;height:100%;width:100%;background:#5ca0ff;border-radius:3px}#len #lbB{background:var(--hot)}
+#clocks{margin:0;display:grid;grid-template-columns:auto 1fr;gap:0 14px;font-size:15px;line-height:1.38}
+#clocks dd{font-size:15px;white-space:nowrap}
+#warpRow{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+#warpRow button{min-height:32px;padding:0 10px;font-size:14px}
+#sheet{position:absolute;right:0;top:0;bottom:0;width:min(400px,100%);background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:18px;display:grid;gap:20px;align-content:start;z-index:5}
+#sheet h2{font-size:26px}#sheet h3{font-size:19px;margin-bottom:8px}
+.exp{display:grid;border-top:1px solid var(--line)}
+.exp button{border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;padding:10px 2px;font-weight:500;line-height:1.3}
+.exp small{display:block;font-weight:400;color:var(--dim);font-size:14px}
+.sw{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:8px 0;cursor:pointer}
+.sw small{display:block;color:var(--dim);font-size:14px}
+.sw input{appearance:none;-webkit-appearance:none;width:46px;height:26px;border-radius:13px;background:#3c4249;position:relative;margin:0;cursor:pointer}
+.sw input::before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--ink);transition:left .15s}
+.sw input:checked{background:var(--hot)}.sw input:checked::before{left:23px}
+#maths{font-size:15px;display:grid;gap:8px}
+#maths code{font:15px/1.5 ui-monospace,Menlo,monospace;display:block;color:var(--ink)}
+dialog{background:var(--panel);color:var(--ink);border:1px solid #4a5058;border-radius:8px;width:min(720px,calc(100% - 24px));max-height:calc(100% - 24px);padding:24px;overflow:auto}
+dialog::backdrop{background:#030406b8}
+dialog h2{font-size:32px;margin:0 44px 10px 0}
+dialog p{max-width:62ch}
+#dx{position:absolute;right:14px;top:14px;width:42px;padding:0}
+#dbody{display:grid;gap:16px}
+#dbody input[type=number],#dbody input[type=text],#dbody select{background:#08090b;border:1px solid #59606a;border-radius:4px;min-height:44px;padding:0 12px;width:100%;font-size:16px;user-select:text;-webkit-user-select:text}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.form label{display:grid;gap:5px}
+.lane{display:grid;grid-template-columns:110px minmax(0,1fr) 150px;gap:12px;align-items:center;padding:7px 0}
+.lane div{height:12px;background:#23272d;border-radius:6px;overflow:hidden}
+.lane div i{display:block;height:100%;width:0;background:#8d939b;border-radius:6px}
+.lane.me i{background:var(--hot)}.lane span:last-child{text-align:right}
+.ages{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.ages div{border-top:3px solid #5ca0ff;padding-top:10px}.ages div+div{border-color:var(--hot)}
+.ages strong{display:block;font:500 54px/1 var(--head)}
+.ages span{color:var(--dim)}
+#trip{width:100%;height:70px;display:block}#ruler{width:100%;height:210px;display:block}
+.qs{display:grid;gap:8px}.qs button{text-align:left;padding:10px 14px;min-height:46px;line-height:1.3}
+.qs .right{background:#1e6b45;border-color:#1e6b45;color:#fff}.qs .wrong{background:#7a2b1e;border-color:#7a2b1e;color:#fff}
+.log{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 22px;margin:0;padding:0;list-style:none}
+.log li{padding:9px 0;border-bottom:1px solid var(--line);color:#7f858d}.log li.got{color:var(--ink)}.log small{display:block;color:inherit;font-size:14px}.log li.got small{color:var(--dim)}
+.about{display:grid;gap:10px;padding:0 0 0 20px;margin:0}
+#boot{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#08090b;z-index:9;transition:opacity .6s;text-align:center;padding:20px}
+#boot h2{font-size:34px}#boot progress{width:220px;height:4px;accent-color:var(--hot)}
+@media(max-width:1080px){#route button{color:transparent}#route button.on{color:var(--ink)}#dash{gap:18px;grid-template-columns:170px minmax(0,1.4fr) 270px}}
+@media(max-width:820px){
+#dash{grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr);gap:6px 12px}#len div{display:none}#len{grid-template-columns:1fr auto}#thr{grid-column:1/-1;grid-row:2}#speed strong{font-size:32px}#speed span{font-size:14px}#warpRow{grid-column:1/-1}
+#clocks{font-size:14px;gap:0 8px}#clocks dd{font-size:14px}#top{flex-wrap:wrap;padding:10px;gap:6px}#brand{display:none}#views button{padding:0 11px}#tools button{padding:0 11px}
+#card{width:250px;top:62px;right:10px}#title{width:min(430px,70%)}.lane{grid-template-columns:86px minmax(0,1fr) 104px;font-size:14px}
+#eSeen{top:60px;left:10px}#eNow{top:60px;right:10px}.read{max-width:46%;font-size:13px}.read b{font-size:14px}.read h3{font-size:15px}#say{font-size:17px}}
+@media(max-width:520px){#title{top:auto;bottom:16px;transform:none;width:auto;right:16px;gap:10px}#title p{font-size:16px}#title h1{font-size:46px}#console{padding:0 12px 10px}#route{height:50px;margin:0 14px}#views button,#tools button{padding:0 9px;font-size:14px}
+#acts button{padding:0 10px;font-size:15px}#card,#card.left{left:10px;right:10px;width:auto;grid-template-columns:1fr;font-size:14px;padding:10px;gap:5px}#card.left{right:auto;left:16px}
+#card header{grid-template-columns:52px 1fr}#card canvas{width:52px;height:52px}#card h2{font-size:20px}dialog{padding:18px}dialog h2{font-size:26px}#stage #card{top:104px}#card dl{gap:0 12px}#card dt:nth-of-type(3),#card dd:nth-of-type(3){display:none}#speed strong small{font-size:14px}#speed span{font-size:13px;white-space:normal}#clocks dt{font-size:13px}}
+@media(max-height:640px) and (min-width:821px){#route{height:50px}#speed strong{font-size:34px}.chips button{min-height:30px}#title h1{font-size:60px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="gl" aria-label="3D view. Drag to look around."></canvas>
+  <div class="pane" id="paneA"><div id="tags"></div></div>
+  <div class="pane" id="paneB" hidden>
+    <div class="shade" id="scope"></div>
+    <svg id="cross" aria-hidden="true"><line x1="50%" y1="6%" x2="50%" y2="36%" stroke="#fff"/><line x1="50%" y1="64%" x2="50%" y2="94%" stroke="#fff"/><line x1="0" y1="50%" x2="40%" y2="50%" stroke="#fff"/><line x1="60%" y1="50%" x2="100%" y2="50%" stroke="#fff"/></svg>
+    <div class="read" id="eSeen"><h3>What you see from Earth</h3><span>This image is <b id="e1"></b> old</span><span>Ship seems to move at <b id="e2"></b></span><span>Its clock seems to tick at <b id="e3"></b></span><span id="e4"></span></div>
+    <div class="read" id="eNow"><h3>What is true now</h3><span>Ship is <b id="e5"></b> away</span><span>It really moves at <b id="e6"></b></span><span>Its clock really ticks at <b id="e7"></b></span><span>Measured from Earth, it is <b id="e8"></b> long</span></div>
+    <div id="eBar"><i></i><span class="home"></span><span id="eb1"></span><span class="now" id="eb2"></span><em style="left:-6px;top:38px">Earth</em><em id="el1" style="top:0">seen here</em><em id="el2" style="top:38px">is here now</em></div>
+  </div>
+  <div id="split" hidden></div>
+  <div id="top">
+    <div id="brand">Light Speed</div>
+    <div id="views" role="group" aria-label="View"></div>
+    <div id="tools"><button id="bPause">Pause</button><button id="bMore">Explore</button></div>
+  </div>
+  <section id="title">
+    <h1>Light Speed</h1>
+    <p>Fly from Earth to the nearest star. Push the throttle towards the speed of light, and see what happens to time.</p>
+    <div><button class="go" id="bLaunch">Launch</button><button id="bTour0">3-minute tour</button><button id="bSkip">Skip to space</button></div>
+  </section>
+  <div id="count" hidden></div>
+  <aside id="card" hidden><button id="cx" aria-label="Close card">✕</button><header><canvas width="224" height="224" id="cpic"></canvas><div><h2 id="cname"></h2><small id="csub"></small></div></header><dl><dt>From Earth</dt><dd id="cdist"></dd><dt>Light takes</dt><dd id="clight"></dd><dt>Width</dt><dd id="csize"></dd></dl><p id="cfact"></p></aside>
+  <div id="say" aria-live="polite" hidden><span></span></div>
+  <div id="acts" hidden><button id="bBack">Look back</button><button class="go" id="bNext"></button><button id="bTurn">Turn around</button></div>
+  <aside id="sheet" hidden>
+    <div class="row"><h2>Explore</h2><button id="bClose">Close</button></div>
+    <div class="exp" id="exps"></div>
+    <div><h3>More instruments</h3><dl class="dl" id="more"></dl></div>
+    <div><h3>Display</h3><div id="sws"></div></div>
+    <div id="maths" hidden></div>
+    <div><h3>Keys</h3><dl class="dl"><dt>Throttle</dt><dd>Up, Down or W, S</dd><dt>Views</dt><dd>1, 2, 3, 4</dd><dt>Launch or fly on</dt><dd>Space</dd><dt>Next stop</dt><dd>N</dd><dt>Look back</dt><dd>B</dd><dt>Time faster, slower</dt><dd>+ and −</dd><dt>Pause</dt><dd>P</dd></dl></div>
+  </aside>
+  <div id="boot"><h2>Light Speed</h2><p id="bootmsg">Painting the planets</p><progress id="bootp" max="1" value="0"></progress></div>
+</main>
+<footer id="console">
+  <div id="route" role="group" aria-label="Route map. Choose a place to fly to."><div class="rail"></div><div class="done" id="rdone"></div><div id="stops"></div><div class="mk seen" id="mSeen"></div><div class="mk msg" id="mMsg" hidden></div><div class="mk" id="mShip"></div></div>
+  <div id="dash">
+    <div id="speed"><strong><span id="sPct" style="display:inline;color:inherit;font-size:inherit">0</span><small>% of light speed</small></strong><span id="sKm"></span><span id="sDist"></span></div>
+    <div id="thr"><div class="row"><label for="throttle">Throttle</label><span id="like" style="color:var(--dim);font-size:15px"></span></div><input type="range" id="throttle" min="0" max="1000" value="0"><div class="chips" id="chips"></div><div id="len"><span id="lnA"></span><div><i id="lbA"></i></div><b id="lvA"></b><span id="lnB"></span><div><i id="lbB"></i></div><b id="lvB"></b></div></div>
+    <div><dl id="clocks"><dt>Clock on Earth</dt><dd id="kE"></dd><dt>Clock on the ship</dt><dd id="kS"></dd><dt>Ship is behind by</dt><dd id="kG"></dd><dt id="wl">Time warp</dt><dd id="kW"></dd></dl><div id="warpRow"><button id="bAuto" aria-pressed="true">Auto warp</button><input type="range" id="warp" min="0" max="1000" value="0" aria-label="Time warp"></div></div>
+  </div>
+</footer>
+<dialog id="dlg"><button id="dx" aria-label="Close">✕</button><h2 id="dt"></h2><div id="dbody"></div></dialog>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+{
+'use strict';

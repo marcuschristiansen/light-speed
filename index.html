@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>Light Speed</title>
+<meta name="claude:search" content="An educational 3D space flight simulator. You launch a rocket from Earth, push the throttle up to almost the speed of light, and watch the trip from the cockpit, from a chase camera, or through a telescope on Earth. It passes real objects such as the Moon, Jupiter, Saturn and Voyager 1 on the way to Proxima Centauri, and shows time dilation, light delay and redshift. Also includes a guided tour, race, twin paradox experiment and quiz.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Jost:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#08090b;--panel:#101215;--line:#2b2f35;--ink:#f1efe8;--dim:#a9adb3;--hot:#ff6a35;--hot-ink:#1b0a02;--head:Jost,Futura,"Century Gothic",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template-rows:minmax(0,1fr) auto;-webkit-user-select:none;user-select:none}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:1px solid var(--line);border-radius:4px;min-height:40px;padding:0 14px;cursor:pointer;transition:background .15s,border-color .15s;touch-action:manipulation}
+button:hover{border-color:#6a7078;background:#1c1f24}
+button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
+.go{background:var(--hot);border-color:var(--hot);color:var(--hot-ink);font-weight:600}
+.go:hover{background:#ff8557;border-color:#ff8557}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+h1,h2,h3{font-family:var(--head);font-weight:500;line-height:1.08;margin:0}
+p{margin:0}
+[hidden]{display:none!important}
+#stage{position:relative;overflow:hidden;background:#030406}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+.pane{position:absolute;overflow:hidden;pointer-events:none}
+#split{position:absolute;background:var(--ink);opacity:.5;pointer-events:none}
+.shade{position:absolute;inset:0}
+#scope{background:radial-gradient(circle closest-side at 50% 50%,transparent 93%,#0a0b0d 95%,#0a0b0d 97%,#1b1e22 97.4%,#0a0b0d 99%,#060708 100%)}
+#cross{position:absolute;inset:0;width:100%;height:100%;opacity:.34}
+#paneB.thin>*:not(#scope){display:none!important}#paneB.low #eBar,#paneB.low #cross,#paneB.low #e4{display:none!important}
+.read{position:absolute;display:grid;gap:1px;max-width:330px;text-shadow:0 0 6px #000,0 1px 2px #000;font-size:14px;color:#dcdfe3}
+.read b{color:var(--ink);font-weight:500;font-size:16px}
+.read h3{font-size:18px;color:var(--ink);margin-bottom:3px}
+#eSeen{left:16px;top:66px}#eNow{right:16px;top:66px;text-align:right;justify-items:end}
+#eBar{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);width:min(82%,460px);height:54px;font-size:13px;color:var(--dim)}
+#eBar i{position:absolute;top:26px;height:2px;left:0;right:0;background:#5a6068}
+#eBar span{position:absolute;top:20px;width:14px;height:14px;margin-left:-7px;border-radius:50%;border:2px solid var(--ink);background:#08090b;transition:none}
+#eBar span.now{background:var(--hot);border-color:var(--hot)}
+#eBar span.home{background:#5ca0ff;border-color:#5ca0ff;left:0}
+#eBar em{position:absolute;font-style:normal;white-space:nowrap;text-shadow:0 0 5px #000}
+.tag{position:absolute;left:0;top:0;white-space:nowrap;font-size:14px;line-height:1.2;text-shadow:0 0 5px #000,0 0 2px #000;padding-left:12px;border-left:1px solid #c9ccd0;will-change:transform}
+.tag small{display:block;font-size:13px;color:#c0c4c9}
+.tag.sky{border-color:#6c7787;color:#aab6c8}
+#top{position:absolute;left:0;right:0;top:0;padding:12px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;pointer-events:none}
+#top>*{pointer-events:auto}
+#brand{font:500 20px var(--head);text-shadow:0 0 8px #000}
+#views{display:flex;background:#0b0c0ee0;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+#views button{border:0;border-radius:0;min-height:38px}
+#tools{display:flex;gap:6px}
+#tools button{background:#0b0c0ee0;min-height:40px}
+#title{position:absolute;left:max(5vw,16px);top:50%;transform:translateY(-50%);width:min(430px,46%);display:grid;gap:16px;text-shadow:0 1px 14px #20344a90}
+#title h1{font-size:clamp(40px,7vw,84px);letter-spacing:-.02em;line-height:.92}
+#title p{font-size:18px;max-width:34ch}
+#title div{display:flex;flex-wrap:wrap;gap:10px}
+#title button{min-height:48px;padding:0 20px}
+#title button:not(.go){background:#0b0c0ecc}
+#count{position:absolute;inset:0;display:grid;place-items:center;font:500 min(34vh,200px) var(--head);pointer-events:none;text-shadow:0 0 40px #0007}
+#acts{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 12px;pointer-events:none}
+#acts button{pointer-events:auto;background:#0b0c0ee0;min-height:44px}
+#acts .go{background:var(--hot)}
+#acts .go:hover{background:#ff8557}
+#say{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);width:min(620px,calc(100% - 32px));text-align:center;font-size:19px;line-height:1.35;text-shadow:0 0 8px #000,0 0 3px #000;text-wrap:balance;pointer-events:none}
+#say span{background:#07080acc;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:3px 10px;border-radius:3px}
+#stage.e #say{bottom:132px}
+#card{position:absolute;right:16px;top:70px;width:290px;background:#0d0f12ee;border:1px solid var(--line);border-radius:6px;padding:14px;display:grid;gap:9px;font-size:15px;max-height:calc(100% - 140px);overflow:auto}
+#card.left{right:auto;left:16px}
+#card header{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center}
+#card canvas{width:84px;height:84px}
+#card h2{font-size:25px}
+#card small{color:var(--dim);font-size:14px}
+#card dl,.dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+dt{color:var(--dim)}dd{margin:0;text-align:right}
+#card button{position:absolute;right:6px;top:6px;min-height:32px;width:32px;padding:0;border:0}
+#console{background:var(--panel);border-top:1px solid var(--line);padding:0 16px 12px}
+#route{position:relative;height:56px;margin:0 22px}
+#route .rail{position:absolute;left:0;right:0;top:19px;height:2px;background:#444a52}
+#route .done{position:absolute;left:0;top:19px;height:2px;background:var(--hot)}
+#route button{position:absolute;top:0;transform:translateX(-50%);border:0;background:none;padding:29px 0 0;min-height:54px;width:7.6%;font-size:13px;line-height:1.05;color:var(--dim);display:block;white-space:nowrap}
+#route button::before{content:"";position:absolute;left:50%;top:15px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#8d939b;box-shadow:0 0 0 3px var(--panel)}
+#route button:hover,#route button.on{color:var(--ink)}
+#route button:hover::before,#route button.on::before{background:var(--ink)}
+#route .mk{position:absolute;top:20px;left:0;pointer-events:none}
+#route .mk::before{content:"";position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--hot);border:3px solid var(--panel)}
+#route .mk.seen::before{background:var(--panel);border:2px solid var(--ink);left:-7px;top:-7px;width:14px;height:14px}
+#route .mk.msg::before{width:8px;height:8px;left:-4px;top:-4px;border:0;background:#ffe08a;box-shadow:0 0 8px #ffe08a}
+#dash{display:grid;grid-template-columns:196px minmax(0,2.2fr) minmax(290px,1fr);gap:26px;align-items:start;border-top:1px solid var(--line);padding-top:10px}
+#speed strong{font:500 42px/1 var(--head);display:block;white-space:nowrap}
+#speed strong small{font:500 16px Barlow,sans-serif;color:var(--ink);display:block;margin:1px 0 3px}
+#speed span{display:block;color:var(--dim);font-size:15px;white-space:nowrap}
+.row{display:flex;align-items:center;gap:10px;justify-content:space-between}
+label{font-size:15px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;margin:0;background:none;display:block;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--hot) var(--p,0%),#3c4249 var(--p,0%))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--hot) var(--p,0%),#3c4249 var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:28px;margin-top:-11px;border-radius:3px;background:var(--ink);border:0;box-shadow:inset 0 0 0 4px var(--ink),inset 0 0 0 8px #888}
+input[type=range]::-moz-range-thumb{width:18px;height:28px;border-radius:3px;background:var(--ink);border:0}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:1 0 auto;min-height:34px;padding:0 7px;font-size:14px}
+#len{display:grid;grid-template-columns:auto minmax(40px,1fr) auto;gap:1px 12px;align-items:center;font-size:14px;color:var(--dim);margin-top:5px}
+#len b{font-weight:500;color:var(--ink);text-align:right;white-space:nowrap}
+#len div{height:5px;border-radius:3px;background:#23272d;overflow:hidden}
+#len i{display:block;height:100%;width:100%;background:#5ca0ff;border-radius:3px}#len #lbB{background:var(--hot)}
+#clocks{margin:0;display:grid;grid-template-columns:auto 1fr;gap:0 14px;font-size:15px;line-height:1.38}
+#clocks dd{font-size:15px;white-space:nowrap}
+#warpRow{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+#warpRow button{min-height:32px;padding:0 10px;font-size:14px}
+#sheet{position:absolute;right:0;top:0;bottom:0;width:min(400px,100%);background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:18px;display:grid;gap:20px;align-content:start;z-index:5}
+#sheet h2{font-size:26px}#sheet h3{font-size:19px;margin-bottom:8px}
+.exp{display:grid;border-top:1px solid var(--line)}
+.exp button{border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;padding:10px 2px;font-weight:500;line-height:1.3}
+.exp small{display:block;font-weight:400;color:var(--dim);font-size:14px}
+.sw{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:8px 0;cursor:pointer}
+.sw small{display:block;color:var(--dim);font-size:14px}
+.sw input{appearance:none;-webkit-appearance:none;width:46px;height:26px;border-radius:13px;background:#3c4249;position:relative;margin:0;cursor:pointer}
+.sw input::before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--ink);transition:left .15s}
+.sw input:checked{background:var(--hot)}.sw input:checked::before{left:23px}
+#maths{font-size:15px;display:grid;gap:8px}
+#maths code{font:15px/1.5 ui-monospace,Menlo,monospace;display:block;color:var(--ink)}
+dialog{background:var(--panel);color:var(--ink);border:1px solid #4a5058;border-radius:8px;width:min(720px,calc(100% - 24px));max-height:calc(100% - 24px);padding:24px;overflow:auto}
+dialog::backdrop{background:#030406b8}
+dialog h2{font-size:32px;margin:0 44px 10px 0}
+dialog p{max-width:62ch}
+#dx{position:absolute;right:14px;top:14px;width:42px;padding:0}
+#dbody{display:grid;gap:16px}
+#dbody input[type=number],#dbody input[type=text],#dbody select{background:#08090b;border:1px solid #59606a;border-radius:4px;min-height:44px;padding:0 12px;width:100%;font-size:16px;user-select:text;-webkit-user-select:text}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.form label{display:grid;gap:5px}
+.lane{display:grid;grid-template-columns:110px minmax(0,1fr) 150px;gap:12px;align-items:center;padding:7px 0}
+.lane div{height:12px;background:#23272d;border-radius:6px;overflow:hidden}
+.lane div i{display:block;height:100%;width:0;background:#8d939b;border-radius:6px}
+.lane.me i{background:var(--hot)}.lane span:last-child{text-align:right}
+.ages{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.ages div{border-top:3px solid #5ca0ff;padding-top:10px}.ages div+div{border-color:var(--hot)}
+.ages strong{display:block;font:500 54px/1 var(--head)}
+.ages span{color:var(--dim)}
+#trip{width:100%;height:70px;display:block}#ruler{width:100%;height:210px;display:block}
+.qs{display:grid;gap:8px}.qs button{text-align:left;padding:10px 14px;min-height:46px;line-height:1.3}
+.qs .right{background:#1e6b45;border-color:#1e6b45;color:#fff}.qs .wrong{background:#7a2b1e;border-color:#7a2b1e;color:#fff}
+.log{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 22px;margin:0;padding:0;list-style:none}
+.log li{padding:9px 0;border-bottom:1px solid var(--line);color:#7f858d}.log li.got{color:var(--ink)}.log small{display:block;color:inherit;font-size:14px}.log li.got small{color:var(--dim)}
+.about{display:grid;gap:10px;padding:0 0 0 20px;margin:0}
+#boot{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#08090b;z-index:9;transition:opacity .6s;text-align:center;padding:20px}
+#boot h2{font-size:34px}#boot progress{width:220px;height:4px;accent-color:var(--hot)}
+@media(max-width:1080px){#route button{color:transparent}#route button.on{color:var(--ink)}#dash{gap:18px;grid-template-columns:170px minmax(0,1.4fr) 270px}}
+@media(max-width:820px){
+#dash{grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr);gap:6px 12px}#len div{display:none}#len{grid-template-columns:1fr auto}#thr{grid-column:1/-1;grid-row:2}#speed strong{font-size:32px}#speed span{font-size:14px}#warpRow{grid-column:1/-1}
+#clocks{font-size:14px;gap:0 8px}#clocks dd{font-size:14px}#top{flex-wrap:wrap;padding:10px;gap:6px}#brand{display:none}#views button{padding:0 11px}#tools button{padding:0 11px}
+#card{width:250px;top:62px;right:10px}#title{width:min(430px,70%)}.lane{grid-template-columns:86px minmax(0,1fr) 104px;font-size:14px}
+#eSeen{top:60px;left:10px}#eNow{top:60px;right:10px}.read{max-width:46%;font-size:13px}.read b{font-size:14px}.read h3{font-size:15px}#say{font-size:17px}}
+@media(max-width:520px){#title{top:auto;bottom:16px;transform:none;width:auto;right:16px;gap:10px}#title p{font-size:16px}#title h1{font-size:46px}#console{padding:0 12px 10px}#route{height:50px;margin:0 14px}#views button,#tools button{padding:0 9px;font-size:14px}
+#acts button{padding:0 10px;font-size:15px}#card,#card.left{left:10px;right:10px;width:auto;grid-template-columns:1fr;font-size:14px;padding:10px;gap:5px}#card.left{right:auto;left:16px}
+#card header{grid-template-columns:52px 1fr}#card canvas{width:52px;height:52px}#card h2{font-size:20px}dialog{padding:18px}dialog h2{font-size:26px}#stage #card{top:104px}#card dl{gap:0 12px}#card dt:nth-of-type(3),#card dd:nth-of-type(3){display:none}#speed strong small{font-size:14px}#speed span{font-size:13px;white-space:normal}#clocks dt{font-size:13px}}
+@media(max-height:640px) and (min-width:821px){#route{height:50px}#speed strong{font-size:34px}.chips button{min-height:30px}#title h1{font-size:60px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="gl" aria-label="3D view. Drag to look around."></canvas>
+  <div class="pane" id="paneA"><div id="tags"></div></div>
+  <div class="pane" id="paneB" hidden>
+    <div class="shade" id="scope"></div>
+    <svg id="cross" aria-hidden="true"><line x1="50%" y1="6%" x2="50%" y2="36%" stroke="#fff"/><line x1="50%" y1="64%" x2="50%" y2="94%" stroke="#fff"/><line x1="0" y1="50%" x2="40%" y2="50%" stroke="#fff"/><line x1="60%" y1="50%" x2="100%" y2="50%" stroke="#fff"/></svg>
+    <div class="read" id="eSeen"><h3>What you see from Earth</h3><span>This image is <b id="e1"></b> old</span><span>Ship seems to move at <b id="e2"></b></span><span>Its clock seems to tick at <b id="e3"></b></span><span id="e4"></span></div>
+    <div class="read" id="eNow"><h3>What is true now</h3><span>Ship is <b id="e5"></b> away</span><span>It really moves at <b id="e6"></b></span><span>Its clock really ticks at <b id="e7"></b></span><span>Measured from Earth, it is <b id="e8"></b> long</span></div>
+    <div id="eBar"><i></i><span class="home"></span><span id="eb1"></span><span class="now" id="eb2"></span><em style="left:-6px;top:38px">Earth</em><em id="el1" style="top:0">seen here</em><em id="el2" style="top:38px">is here now</em></div>
+  </div>
+  <div id="split" hidden></div>
+  <div id="top">
+    <div id="brand">Light Speed</div>
+    <div id="views" role="group" aria-label="View"></div>
+    <div id="tools"><button id="bPause">Pause</button><button id="bMore">Explore</button></div>
+  </div>
+  <section id="title">
+    <h1>Light Speed</h1>
+    <p>Fly from Earth to the nearest star. Push the throttle towards the speed of light, and see what happens to time.</p>
+    <div><button class="go" id="bLaunch">Launch</button><button id="bTour0">3-minute tour</button><button id="bSkip">Skip to space</button></div>
+  </section>
+  <div id="count" hidden></div>
+  <aside id="card" hidden><button id="cx" aria-label="Close card">✕</button><header><canvas width="224" height="224" id="cpic"></canvas><div><h2 id="cname"></h2><small id="csub"></small></div></header><dl><dt>From Earth</dt><dd id="cdist"></dd><dt>Light takes</dt><dd id="clight"></dd><dt>Width</dt><dd id="csize"></dd></dl><p id="cfact"></p></aside>
+  <div id="say" aria-live="polite" hidden><span></span></div>
+  <div id="acts" hidden><button id="bBack">Look back</button><button class="go" id="bNext"></button><button id="bTurn">Turn around</button></div>
+  <aside id="sheet" hidden>
+    <div class="row"><h2>Explore</h2><button id="bClose">Close</button></div>
+    <div class="exp" id="exps"></div>
+    <div><h3>More instruments</h3><dl class="dl" id="more"></dl></div>
+    <div><h3>Display</h3><div id="sws"></div></div>
+    <div id="maths" hidden></div>
+    <div><h3>Keys</h3><dl class="dl"><dt>Throttle</dt><dd>Up, Down or W, S</dd><dt>Views</dt><dd>1, 2, 3, 4</dd><dt>Launch or fly on</dt><dd>Space</dd><dt>Next stop</dt><dd>N</dd><dt>Look back</dt><dd>B</dd><dt>Time faster, slower</dt><dd>+ and −</dd><dt>Pause</dt><dd>P</dd></dl></div>
+  </aside>
+  <div id="boot"><h2>Light Speed</h2><p id="bootmsg">Painting the planets</p><progress id="bootp" max="1" value="0"></progress></div>
+</main>
+<footer id="console">
+  <div id="route" role="group" aria-label="Route map. Choose a place to fly to."><div class="rail"></div><div class="done" id="rdone"></div><div id="stops"></div><div class="mk seen" id="mSeen"></div><div class="mk msg" id="mMsg" hidden></div><div class="mk" id="mShip"></div></div>
+  <div id="dash">
+    <div id="speed"><strong><span id="sPct" style="display:inline;color:inherit;font-size:inherit">0</span><small>% of light speed</small></strong><span id="sKm"></span><span id="sDist"></span></div>
+    <div id="thr"><div class="row"><label for="throttle">Throttle</label><span id="like" style="color:var(--dim);font-size:15px"></span></div><input type="range" id="throttle" min="0" max="1000" value="0"><div class="chips" id="chips"></div><div id="len"><span id="lnA"></span><div><i id="lbA"></i></div><b id="lvA"></b><span id="lnB"></span><div><i id="lbB"></i></div><b id="lvB"></b></div></div>
+    <div><dl id="clocks"><dt>Clock on Earth</dt><dd id="kE"></dd><dt>Clock on the ship</dt><dd id="kS"></dd><dt>Ship is behind by</dt><dd id="kG"></dd><dt id="wl">Time warp</dt><dd id="kW"></dd></dl><div id="warpRow"><button id="bAuto" aria-pressed="true">Auto warp</button><input type="range" id="warp" min="0" max="1000" value="0" aria-label="Time warp"></div></div>
+  </div>
+</footer>
+<dialog id="dlg"><button id="dx" aria-label="Close">✕</button><h2 id="dt"></h2><div id="dbody"></div></dialog>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+{
+'use strict';
+/* ---------- 1. Constants, space data, physics (no DOM, no rendering) ---------- */
+const C = 299792.458, AU = 149597870.7, LY = 9.4607304725808e12, YEAR = 31557600, DAY = 86400;
+const R_EARTH = 6371;
+
+/* The route leaves Earth 75 degrees away from the Sun. Each planet sits where that
+   straight line crosses the planet's real orbit (orbit radius in AU). */
+const ROUTE_ANGLE = 75 * Math.PI / 180;
+const crossOrbit = r => {
+  const c = Math.cos(ROUTE_ANGLE);
+  return (c + Math.sqrt(c * c - 1 + r * r)) * AU;
+};
+
+/* along: km from Earth. R: real radius in km. big: size multiplier in "enlarged" mode.
+   miss: closest approach, stop: where the ship parks (both in displayed radii). */
+const BODIES = [
+  { id: 'earth', name: 'Earth', along: -R_EARTH, R: R_EARTH, big: 1, miss: 0, stop: 3.4, side: 0,
+    fact: 'Everyone you have ever met lives here. From beyond Pluto it is smaller than one pixel in a photo.' },
+  { id: 'iss', name: 'Space Station', along: 420, R: .055, big: 26, miss: 1.5, stop: 3.4, side: .5, craft: true,
+    fact: 'It circles Earth about every 93 minutes, so the crew sees around 16 sunrises a day.' },
+  { id: 'moon', name: 'Moon', along: 384400, R: 1737.4, big: 1, miss: 1.5, stop: 3.4, side: -.35,
+    fact: 'It moves away from Earth by about 3.8 cm every year, as fast as your fingernails grow.' },
+  { id: 'mars', name: 'Mars', along: crossOrbit(1.524), R: 3389.5, big: 1, miss: 1.5, stop: 3.4, side: .3,
+    fact: 'Its volcano Olympus Mons is about 22 km high, roughly two and a half times as high as Mount Everest.' },
+  { id: 'ceres', name: 'Ceres', sub: 'in the asteroid belt', along: crossOrbit(2.766), R: 473, big: 1, miss: 1.5, stop: 3.4, side: 3.5,
+    fact: 'You are inside the asteroid belt, and it is almost empty. All of its rocks together have only about 3% of the mass of the Moon.' },
+  { id: 'jupiter', name: 'Jupiter', along: crossOrbit(5.203), R: 69911, big: 1, miss: 1.5, stop: 3.4, side: .15,
+    fact: 'The Great Red Spot is a storm wider than Earth. People have watched it for more than 150 years.' },
+  { id: 'saturn', name: 'Saturn', along: crossOrbit(9.58), R: 58232, big: 1, miss: 2.1, stop: 6, side: 3.35,
+    fact: 'The main rings are about 280\u202f000 km wide, but in most places only about 10 metres thick.' },
+  { id: 'uranus', name: 'Uranus', along: crossOrbit(19.19), R: 25362, big: 1, miss: 1.5, stop: 3.4, side: .4,
+    fact: 'It is tipped over by 98 degrees, so it rolls around the Sun on its side.' },
+  { id: 'neptune', name: 'Neptune', along: crossOrbit(30.07), R: 24622, big: 1, miss: 1.5, stop: 3.4, side: 2.9,
+    fact: 'It was found with maths. In 1846 astronomers calculated where it had to be, then looked, and there it was.' },
+  { id: 'pluto', name: 'Pluto', along: crossOrbit(39.48), R: 1188.3, big: 1, miss: 1.5, stop: 3.4, side: .2,
+    fact: 'It is smaller than our Moon. The bright heart shape is a huge plain of frozen nitrogen.' },
+  { id: 'voyager', name: 'Voyager 1', along: 173.1 * AU, R: .0085, big: 170, miss: 1.5, stop: 3.4, side: 2.7, craft: true,
+    fact: 'It left Earth in 1977 and carries a golden record with music and greetings. It is the most distant thing humans have built.' },
+  { id: 'oort', name: 'Oort Cloud', sub: 'an imagined icy body', along: 5000 * AU, R: 10, big: 1, miss: 1.6, stop: 3.4, side: .5,
+    fact: 'Nobody has ever seen the Oort Cloud directly. Long-period comets tell us that it must be there.' },
+  { id: 'proxima', name: 'Proxima Centauri', along: 4.2465 * LY, R: 107280, big: 1, miss: 1.5, stop: 3.8, side: 3, star: true,
+    fact: 'It is the nearest star to the Sun, but it is so faint that you cannot see it from Earth without a telescope.' },
+];
+BODIES.forEach((b, i) => {
+  b.i = i;
+  b.pos = b.i === 0 || b.along < 1000 ? b.along : b.along - R_EARTH;
+  b.show = b.R * b.big;
+  b.lx = Math.cos(b.side) * b.miss * b.show;
+  b.ly = Math.sin(b.side) * b.miss * b.show;
+});
+const byId = Object.fromEntries(BODIES.map(b => [b.id, b]));
+const END = byId.proxima.pos - byId.proxima.stop * byId.proxima.show;
+
+const gammaOf = b => 1 / Math.sqrt((1 - b) * (1 + b));
+const lossOf = b => b * b / (1 + Math.sqrt((1 - b) * (1 + b)));      /* 1 - 1/gamma, accurate at low speed */
+const dopplerOf = b => Math.sqrt((1 - b) / (1 + b));                  /* b > 0: moving away from Earth */
+
+/* Throttle position 0..1 to speed in km/s. Lower half is logarithmic in km/s,
+   upper half is spread in rapidity so that 90%, 99% and 99.9% stay easy to select. */
+const B_SPLIT = .1, B_MAX = .999999, V_LOW = .1;
+const PHI0 = Math.atanh(B_SPLIT), PHI1 = Math.atanh(B_MAX);
+const speedAt = x => {
+  if (x < .004) return 0;
+  if (x <= .5) return V_LOW * Math.pow(B_SPLIT * C / V_LOW, x / .5);
+  return C * Math.min(B_MAX, Math.tanh(PHI0 + (PHI1 - PHI0) * Math.pow((Math.min(1, x) - .5) / .5, 1 / .6)));
+};
+const throttleFor = v => {
+  if (v <= V_LOW) return 0;
+  const b = v / C;
+  if (b <= B_SPLIT) return .5 * Math.log(v / V_LOW) / Math.log(B_SPLIT * C / V_LOW);
+  return .5 + .5 * Math.pow((Math.atanh(Math.min(b, B_MAX)) - PHI0) / (PHI1 - PHI0), .6);
+};
+
+const LAUNCH_SECONDS = 22;
+class Sim {
+  constructor() { this.reset(); }
+  reset() {
+    Object.assign(this, { mode: 'pad', s: 0, v: 0, x: 0, xt: 0, dir: 1, T: 0, tau: 0, gap: 0, W: 1, lt: 0,
+      auto: true, manual: 1, limited: false, target: null, from: 0, paused: false, msg: null, top: 0,
+      hist: [{ T: 0, s: 0, tau: 0, b: 0 }, { T: 0, s: 0, tau: 0, b: 0 }], events: [] });
+  }
+  get beta() { return this.v / C; }
+  get gamma() { return gammaOf(this.beta); }
+  nearest() {
+    let best = BODIES[0], d = Infinity;
+    for (const b of BODIES) { const k = Math.abs(this.s - b.pos) - (b.i ? 0 : b.R); if (k < d) { d = k; best = b; } }
+    return { body: best, d: Math.max(0, d) };
+  }
+  next() {
+    if (this.target) return this.target;
+    if (this.dir > 0) return BODIES.find(b => b.i && b.pos - (b.stop + .15) * b.show > this.s) || null;
+    return [...BODIES].reverse().find(b => b.pos + (b.stop + .15) * b.show < this.s) || null;
+  }
+  stopFor(b, dir) { return b.pos - dir * b.stop * b.show; }
+  launch() { if (this.mode === 'pad') { this.mode = 'launch'; this.lt = 0; } }
+  skipLaunch() { while (this.mode === 'pad' || this.mode === 'launch') { if (this.mode === 'pad') this.launch(); this.step(.05); } }
+  flyTo(b) {
+    if (this.mode === 'pad' || this.mode === 'launch') this.skipLaunch();
+    const ahead = this.stopFor(b, 1), behind = this.stopFor(b, -1), tol = b.show * .1;
+    if (this.s < ahead - tol) { this.dir = 1; this.goal = ahead; }
+    else if (this.s > behind + tol) { this.dir = -1; this.goal = behind; }
+    else { this.park(b); return; }
+    if (this.xt < .02) this.xt = throttleFor(11.1);
+    this.target = b; this.from = this.s; this.fromR = Math.max(this.nearest().body.show, 1); this.mode = 'fly';
+  }
+  park(b) { this.mode = 'park'; this.v = 0; this.target = null; this.W = 1; this.at = b; this.events.push({ type: 'arrive', body: b }); }
+  resume() {
+    if (this.mode !== 'park') return;
+    if (this.s >= END - 1) this.dir = -1;
+    else if (this.at && this.at.i === 0) this.dir = 1;
+    this.mode = 'fly';
+    if (this.xt < .02) this.xt = throttleFor(11.1);
+  }
+  turn() { if (this.mode === 'fly' || this.mode === 'park') { this.dir *= -1; this.target = null; this.mode = 'fly'; } }
+  send(text) { this.msg = { text, T0: this.T, s0: this.s }; }
+  msgPos() { return this.msg ? Math.max(0, this.msg.s0 - C * (this.T - this.msg.T0)) : 0; }
+  record() {
+    const h = this.hist, b = this.dir * this.beta, last = h[h.length - 1], now = { T: this.T, s: this.s, tau: this.tau, b };
+    if (h.length > 1 && Math.abs(last.b - b) < 1e-15) h[h.length - 1] = now; else h.push(now);
+  }
+  /* What a telescope on Earth shows now: the light that left the ship at an earlier time. */
+  seen() {
+    const h = this.hist, at = q => q.T + q.s / C;
+    let i = h.length - 2;
+    while (i > 0 && at(h[i]) > this.T) i--;
+    if (i > 40) { h.splice(0, i - 1); i = 1; }
+    const p = h[i], q = h[i + 1], gp = at(p), gq = at(q), f = gq > gp ? Math.min(1, Math.max(0, (this.T - gp) / (gq - gp))) : 1;
+    const s = p.s + (q.s - p.s) * f;
+    return { s, tau: p.tau + (q.tau - p.tau) * f, T: p.T + (q.T - p.T) * f, b: q.b, delay: s / C, doppler: dopplerOf(q.b), speed: q.b / (1 + q.b) };
+  }
+  step(dt) {
+    if (this.paused || this.mode === 'pad') return;
+    if (this.mode === 'launch') {
+      this.lt += dt;
+      this.W = 1 + 16.2 * (this.lt / LAUNCH_SECONDS) ** 2;
+      const dT = this.W * dt, v0 = this.v;
+      this.v += .02 * dT;                                               /* 2 g of net acceleration */
+      this.move((v0 + this.v) / 2, dT);
+      if (this.lt >= LAUNCH_SECONDS) { this.mode = 'fly'; this.x = this.xt = throttleFor(this.v); this.events.push({ type: 'space' }); }
+      return this.after();
+    }
+    if (this.mode === 'fly') {
+      const d = this.xt - this.x, m = .45 * dt;
+      this.x += Math.abs(d) < m ? d : Math.sign(d) * m;
+      this.v = speedAt(this.x);
+      if (this.v > 0) {
+        const { body, d: near } = this.nearest();
+        let rate;
+        if (this.target) {
+          const left = Math.abs(this.goal - this.s), R = this.target.show;
+          const k = left < 60 * R ? .95 : 2;
+          rate = Math.min(k * (left + .12 * R), 2 * (Math.abs(this.s - this.from) + 1.5 * this.fromR));
+          this.W = this.auto ? rate / this.v : Math.min(this.manual, rate / this.v);
+          this.limited = !this.auto && this.W < this.manual;
+          const dT = Math.min(this.W * dt, left / this.v);
+          this.move(this.v, dT);
+          if (Math.abs(this.goal - this.s) <= .02 * R || (this.goal - this.s) * this.dir <= 0) this.park(this.target);
+          return this.after();
+        }
+        rate = (.25 + .45 * this.x) * (near + .8 * body.show);
+        this.W = this.auto ? rate / this.v : Math.min(this.manual, 2.2 * rate / this.v);
+        this.limited = !this.auto && this.W < this.manual;
+        this.move(this.v, this.W * dt);
+        const home = this.stopFor(BODIES[0], -1);
+        if (this.dir > 0 && this.s >= END) { this.s = END; this.park(byId.proxima); }
+        else if (this.dir < 0 && this.s <= home) { this.s = home; this.park(BODIES[0]); }
+        return this.after();
+      }
+    }
+    this.W = this.auto ? 1 : this.manual;
+    if (this.msg && this.auto) this.W = Math.max(1, this.msg.s0 / C / 7);  /* skip ahead while a message travels */
+    this.move(0, this.W * dt);
+    this.after();
+  }
+  move(v, dT) {
+    const b = v / C, loss = lossOf(b);
+    this.s += this.dir * v * dT; this.T += dT; this.tau += dT * (1 - loss); this.gap += dT * loss;
+  }
+  after() {
+    this.record();
+    this.top = Math.max(this.top, this.beta);
+    if (this.msg && this.T >= this.msg.T0 + this.msg.s0 / C) {
+      this.events.push({ type: 'message', msg: this.msg, took: this.msg.s0 / C }); this.msg = null;
+    }
+  }
+}
+
+/* ---------- Number formats ---------- */
+const nf = (n, d = 0) => n.toLocaleString('en-ZA', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/,/g, '.').replace(/\s/g, '\u202f');
+const sig = n => n >= 100 ? nf(n) : n >= 10 ? nf(n, 1) : nf(n, 2);
+const fmtDist = km => {
+  km = Math.max(0, km);
+  if (km < 10) return sig(km) + ' km';
+  if (km < 1e6) return nf(km) + ' km';
+  if (km < 1e9) return sig(km / 1e6) + ' million km';
+  if (km < .1 * LY) return sig(km / 1e9) + ' billion km';
+  return nf(km / LY, 3) + ' light-years';
+};
+const fmtTime = s => {
+  s = Math.abs(s);
+  if (s < 1e-9) return '0 s';
+  if (s < 1e-6) return sig(s * 1e9) + ' nanoseconds';
+  if (s < 1e-3) return sig(s * 1e6) + ' microseconds';
+  if (s < 1) return sig(s * 1e3) + ' milliseconds';
+  if (s < 90) return nf(s, 1) + ' seconds';
+  if (s < 5400) return nf(s / 60, 1) + ' minutes';
+  if (s < 2 * DAY) return nf(s / 3600, 1) + ' hours';
+  if (s < 2 * YEAR) return nf(s / DAY, 1) + ' days';
+  if (s < 1e6 * YEAR) return (s < 1000 * YEAR ? nf(s / YEAR, 2) : nf(s / YEAR)) + ' years';
+  return sig(s / YEAR / 1e6) + ' million years';
+};
+const fmtClock = s => {
+  const p = n => String(n).padStart(2, '0'), y = Math.floor(s / YEAR), r = s - y * YEAR, d = Math.floor(r / DAY), t = r - d * DAY;
+  return `${y ? nf(y) + ' y ' : ''}${y || d ? String(d).padStart(y ? 3 : 1, '0') + ' d ' : ''}${p(Math.floor(t / 3600))}:${p(Math.floor(t / 60) % 60)}:${p(Math.floor(t) % 60)}`;
+};
+const fmtWarp = w => w >= 1e6 ? sig(w / 1e6) + ' million×' : w >= 1.05 ? (w < 10 ? nf(w, 1) : nf(w)) + '×' : w > .95 ? '1×, real time' : 1 / w > 1e6 ? sig(1 / w / 1e6) + ' million× slow motion' : sig(1 / w) + '× slow motion';
+const fmtPct = b => {
+  const p = b * 100;
+  return p === 0 ? '0' : p < .001 ? p.toFixed(6) : p < 1 ? p.toFixed(4) : p < 99 ? p.toFixed(1) : p < 99.9 ? p.toFixed(2) : p.toFixed(4);
+};
+/* ---------- 2. Shaders ---------- */
+const NOISE = `
+float hash(vec3 p){p=fract(p*.3183099+vec3(.11,.17,.13));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+vec3 hash3(vec3 p){return vec3(hash(p),hash(p+37.1),hash(p+71.7));}
+float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*f*(f*(f*6.-15.)+10.);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+ mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<7;i++){s+=a*noise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
+float ridge(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*(1.-abs(2.*noise(p)-1.));p=p*2.1+5.3;a*=.5;}return s;}
+`;
+
+/* Each world is painted once on the GPU into a texture: rgb = colour, a = height. */
+const BAKE_HEAD = `precision highp float;varying vec2 vUv;uniform sampler2D land;
+#define PI 3.14159265
+${NOISE}
+vec2 craters(vec3 p,float freq,float keep){vec3 q=p*freq,i=floor(q);float h=0.,ray=0.;
+ for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 c=i+vec3(x,y,z);vec3 r=hash3(c);
+  if(r.x>keep)continue;float R=.16+.34*r.y*r.y;vec3 o=c+.25+.5*hash3(c+9.);float d=length(q-o)/R;
+  if(d<1.)h+=mix(-.9,.55,smoothstep(.35,.95,d))*R*2.;else h+=.55*exp(-(d-1.)*5.)*R*2.;
+  if(r.z>.86)ray+=exp(-d*1.1)*.9;}
+ return vec2(h,ray);}
+vec3 at(float lon,float lat){lon=radians(lon);lat=radians(lat);return vec3(cos(lon)*cos(lat),sin(lat),-sin(lon)*cos(lat));}
+float spot(vec3 p,float lon,float lat,float r){return exp(-pow(distance(p,at(lon,lat))/r,2.));}
+void main(){float u=vUv.x*2.*PI,la=(vUv.y-.5)*PI;vec3 p=vec3(-cos(u)*cos(la),sin(la),sin(u)*cos(la));
+ float lat=la*180./PI;vec3 col=vec3(.5);float h=0.;
+`;
+const BAKES = {
+  earth: `float w1=fbm(p*9.)-.5,w2=fbm(p*9.+40.)-.5;float m=texture2D(land,vUv+vec2(w1,w2)*vec2(.016,.02)).r;
+   float isl=smoothstep(.46,.54,m);float hi=ridge(p*7.)*fbm(p*3.+7.);float al=abs(lat);
+   float dry=smoothstep(9.,20.,al)*(1.-smoothstep(30.,41.,al))*smoothstep(.36,.6,fbm(p*3.2+11.)+.14);
+   vec3 forest=mix(vec3(.07,.17,.06),vec3(.16,.24,.09),fbm(p*20.));vec3 sand=mix(vec3(.62,.47,.29),vec3(.76,.62,.42),fbm(p*14.));
+   vec3 steppe=mix(vec3(.27,.29,.14),vec3(.38,.34,.2),fbm(p*11.));
+   vec3 L=mix(forest,steppe,smoothstep(16.,40.,al+16.*(fbm(p*5.)-.5)));L=mix(L,sand,dry);
+   L=mix(L,vec3(.2,.24,.17),smoothstep(50.,62.,al));L*=.72+.6*fbm(p*26.);L=mix(L,vec3(.4,.33,.25),smoothstep(.36,.52,hi)*.5);
+   float ice=smoothstep(66.,73.,al+9.*(fbm(p*8.)-.5));L=mix(L,vec3(.9,.93,.96),max(ice,smoothstep(.55,.66,hi)*.6));
+   vec3 S=mix(vec3(.012,.045,.12),vec3(.02,.09,.19),fbm(p*4.));S=mix(S,vec3(.05,.24,.3),smoothstep(.2,.48,m)*.75);
+   S=mix(S,vec3(.86,.91,.95),smoothstep(76.,81.,al+8.*(fbm(p*10.)-.5))*step(0.,lat));
+   col=mix(S,L,isl);h=isl*(.5+.5*hi);`,
+  clouds: `vec3 q=p;for(int i=0;i<3;i++){q+=.16*vec3(fbm(q*2.4+3.),fbm(q*2.4+17.),fbm(q*2.4+31.))-.08;}
+   float n=fbm(q*vec3(4.,7.,4.));float al=abs(lat);float belt=.07*cos(radians(lat*6.))+.05*smoothstep(35.,60.,al);
+   float c=smoothstep(.5,.72,n+belt)*(.55+.6*fbm(p*22.));
+   float m=smoothstep(.45,.55,texture2D(land,vUv).r);float city=step(.66,noise(p*95.))*smoothstep(.5,.64,fbm(p*7.+3.))*m*(1.-smoothstep(55.,66.,al));
+   col=vec3(c,city*(.4+.6*noise(p*330.)),0.);h=c;`,
+  moon: `float maria=0.;maria+=spot(p,-20.,35.,.42)+spot(p,18.,27.,.3)+spot(p,30.,8.,.34)+spot(p,-50.,15.,.5)+spot(p,52.,-6.,.22)+spot(p,-38.,-22.,.24)+spot(p,59.,17.,.17)+spot(p,-15.,-20.,.22);
+   maria=smoothstep(.42,.66,maria*.75+.5*(fbm(p*5.)-.4));vec2 a=craters(p,4.,.5)*.8,b=craters(p+3.,9.,.55)*.5,c=craters(p+7.,21.,.6)*.28,d=craters(p+1.,48.,.6)*.14;
+   h=(a.x*(1.-.8*maria)+b.x*(1.-.6*maria)+c.x+d.x)+.35*fbm(p*12.);
+   float ray=spot(p,-11.,-43.,.07)*1.+ (exp(-distance(p,at(-11.,-43.))*2.6))*pow(noise(vec3(atan(p.y+.68,p.x-.72)*5.,1.,2.)),2.)*.5;
+   float g=mix(.56,.27,maria)+.16*(fbm(p*16.)-.5)+.1*b.y*.4+.05*h+ray*.3;col=vec3(g)*vec3(1.36,1.32,1.26);`,
+  mars: `float n=fbm(p*2.6+4.),f=fbm(p*11.);vec2 a=craters(p,6.,.3)*.6,b=craters(p+5.,15.,.42)*.35;float dark=smoothstep(.48,.62,fbm(p*2.1+vec3(9.,2.,5.))+.1*(f-.5)-abs(lat+12.)*.0018);
+   col=mix(vec3(.74,.4,.22),vec3(.83,.55,.34),n);col=mix(col,vec3(.31,.18,.13),dark*.78);col*=.78+.45*f;
+   float lon=vUv.x*360.-180.;float vy=lat+9.+2.2*sin(lon*.09)+4.*(fbm(p*9.)-.5);float val=exp(-vy*vy*.18)*smoothstep(-96.,-84.,lon)*(1.-smoothstep(-48.,-34.,lon));
+   col=mix(col,vec3(.22,.1,.07),val*.85);float vol=spot(p,-134.,18.,.085)+.7*spot(p,-113.,1.,.05)+.7*spot(p,-120.,-9.,.05)+.7*spot(p,-104.,12.,.05);
+   float cap=max(smoothstep(79.,83.,lat+7.*(fbm(p*9.)-.5)),smoothstep(79.,84.,-lat+7.*(fbm(p*9.)-.5)));col=mix(col,vec3(.93,.9,.87),cap);col+=vol*.12;
+   h=(a.x+b.x)*(1.-cap)+f*.8+vol*3.-val*2.4+ridge(p*5.)*.5;`,
+  ceres: `vec2 a=craters(p,3.5,.5)*.8,b=craters(p+3.,8.,.6)*.5,c=craters(p+7.,19.,.6)*.28,d=craters(p+2.,40.,.6)*.15;h=a.x+b.x+c.x+d.x+.5*fbm(p*9.);
+   col=vec3(.36,.35,.335)*(.75+.5*fbm(p*7.))+.03*h;float o=spot(p,-122.,20.,.035)+.6*spot(p,-114.,19.,.022);col=mix(col,vec3(.96,.97,1.),clamp(o*1.4,0.,1.));`,
+  jupiter: `vec3 q=p;float sh=.09*sin(lat*.42)+.05*sin(lat*.93);float cs=cos(sh*6.),sn=sin(sh*6.);q.xz=mat2(cs,-sn,sn,cs)*q.xz;
+   float t1=fbm(vec3(q.xz*5.,p.y*22.)),t2=fbm(vec3(q.xz*14.,p.y*46.)+t1*2.6);vec3 rs=at(-60.,-22.);vec3 d3=p-rs;float rr=length(vec2(length(d3-vec3(0.,d3.y,0.)),d3.y*1.75));
+   float sw=smoothstep(.34,.1,rr);float y=lat+(t1-.5)*7.+(t2-.5)*3.5;y+=sw*sin(rr*38.)*3.;
+   vec3 zone=vec3(.9,.85,.76),belt=vec3(.62,.41,.27),dk=vec3(.44,.28,.19);
+   float b=0.;b+=smoothstep(5.,8.,y)*(1.-smoothstep(16.,19.,y));b+=(1.-smoothstep(-8.,-6.,y))*smoothstep(-21.,-17.,y);b+=.5*smoothstep(24.,26.,y)*(1.-smoothstep(28.,31.,y));b+=.55*(1.-smoothstep(-28.,-26.,y))*smoothstep(-35.,-31.,y);b+=.45*smoothstep(38.,41.,y)*(1.-smoothstep(44.,47.,y));
+   col=mix(zone,mix(belt,dk,smoothstep(.4,.75,t2)),clamp(b,0.,1.)*(.62+.5*t2));col=mix(col,vec3(.52,.47,.44),smoothstep(46.,74.,abs(lat))*.75);col*=.84+.32*t2;
+   float curl=.5+.5*sin(rr*95.+t2*9.);float oval=smoothstep(.17,.13,rr);col=mix(col,zone*1.04,smoothstep(.215,.185,rr)*(1.-oval)*.85);col=mix(col,mix(vec3(.74,.33,.2),vec3(.84,.47,.3),curl),oval*.95);
+   for(int i=0;i<7;i++){float k=float(i);float e=distance(p,at(-10.+k*24.,-33.5));col=mix(col,vec3(.95,.91,.85),smoothstep(.042,.02,e)*.8);}`,
+  saturn: `float t=fbm(vec3(p.xz*4.,p.y*18.));float y=lat+(t-.5)*3.;float b=.5+.24*sin(y*.33)+.16*sin(y*.81+1.)+.1*sin(y*1.9);
+   col=mix(vec3(.72,.58,.38),vec3(.93,.84,.64),b);col=mix(col,vec3(.62,.6,.5),smoothstep(56.,82.,abs(lat))*.6);col*=.93+.14*t;`,
+  uranus: `col=mix(vec3(.6,.82,.86),vec3(.74,.9,.91),smoothstep(-20.,80.,lat)+.08*sin(lat*.3));col*=.975+.05*fbm(vec3(p.xz*3.,p.y*14.));`,
+  neptune: `float t=fbm(vec3(p.xz*4.,p.y*16.));col=mix(vec3(.24,.44,.78),vec3(.42,.63,.9),.5+.3*sin(lat*.14+t*2.)+.2*(t-.5));
+   float e=length((p-at(-60.,-20.))*vec3(1.,1.9,1.));col=mix(col,vec3(.13,.25,.52),smoothstep(.2,.1,e)*.7);
+   float ci=smoothstep(.6,.78,fbm(vec3(p.xz*5.,p.y*42.)+4.))*smoothstep(12.,26.,abs(lat))*(1.-smoothstep(46.,62.,abs(lat)));col=mix(col,vec3(.93,.96,1.),ci*.6);`,
+  pluto: `float n=fbm(p*4.+2.),f=fbm(p*13.);col=mix(vec3(.42,.29,.21),vec3(.68,.56,.45),smoothstep(.3,.68,n));float dark=smoothstep(.45,.6,fbm(p*2.6+8.))*(1.-smoothstep(4.,16.,abs(lat+6.)+5.*n));
+   col=mix(col,vec3(.2,.1,.07),dark*.9);float lon=vUv.x*360.-180.;vec2 q=vec2((lon+60.)*cos(la),lat-4.)/23.;q+=.09*(vec2(fbm(p*9.),fbm(p*9.+7.))-.5);float e=q.x*q.x+q.y*q.y-1.;float hr=e*e*e-q.x*q.x*q.y*q.y*q.y;
+   float heart=smoothstep(.05,-.07,hr)*step(length(q),1.8);col=mix(col,mix(vec3(.98,.94,.87),vec3(.87,.78,.68),smoothstep(-.05,.35,q.x)*(.6+.8*f)),heart);vec2 a=craters(p,8.,.35)*.5,b=craters(p+4.,19.,.5)*.3;h=(a.x+b.x+f*.9)*(1.-heart*.92);col*=.85+.28*f;`,
+  ice: `float n=ridge(p*4.),f=fbm(p*10.);vec2 a=craters(p,5.,.5)*.6,b=craters(p+4.,13.,.55)*.35;h=n*1.6+a.x+b.x+f*.5;col=mix(vec3(.2,.18,.17),vec3(.7,.75,.78),smoothstep(.42,.8,n*.75+f*.35));`,
+  io: `float n=fbm(p*5.);col=mix(vec3(.86,.76,.36),vec3(.93,.88,.66),n);vec2 a=craters(p,7.,.4);col=mix(col,vec3(.3,.17,.09),smoothstep(.1,.5,-a.x));col=mix(col,vec3(.8,.45,.22),smoothstep(.5,.7,fbm(p*3.+5.))*.6);h=n*.3;`,
+  europa: `float n=ridge(p*3.5+fbm(p*4.));col=mix(vec3(.86,.83,.76),vec3(.55,.34,.22),smoothstep(.7,.84,n)*.8);col*=.9+.2*fbm(p*8.);h=n*.2;`,
+  ganymede: `float n=fbm(p*3.);vec2 b=craters(p,11.,.5);col=mix(vec3(.33,.29,.25),vec3(.66,.62,.57),smoothstep(.42,.58,n));col+=.12*b.y;h=b.x*.5;`,
+  callisto: `vec2 a=craters(p,7.,.6),b=craters(p+2.,17.,.6);col=vec3(.27,.24,.21)*(.8+.4*fbm(p*6.))+.16*(a.y+b.y)*.6;h=a.x*.5+b.x*.3;`,
+  proxb: `float n=fbm(p*3.);col=mix(vec3(.13,.18,.23),vec3(.47,.36,.3),smoothstep(.46,.56,n));col=mix(col,vec3(.8,.8,.8),smoothstep(.5,.7,fbm(p*vec3(4.,8.,4.)+9.))*.7);h=n;`,
+};
+
+const BODY_VERT = `varying vec2 vUv;varying vec3 vN,vP,vL;void main(){vUv=uv;vL=position;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const BODY_FRAG = `precision highp float;varying vec2 vUv;varying vec3 vN,vP,vL;
+uniform sampler2D map,map2,ringTex;uniform vec3 sun,tint,atm;uniform vec2 texel;uniform float bump,earth,atmo,spin,amb,ringOn;uniform vec3 ringN,cen;uniform float rad;
+void main(){vec3 N=normalize(vN),V=normalize(-vP);vec4 m=texture2D(map,vUv);vec3 up=normalize(ringN);
+ vec3 T=normalize(cross(up,N)+vec3(1e-5)),B=cross(N,T);
+ if(bump>0.){float du=texture2D(map,vUv+vec2(texel.x,0.)).a-texture2D(map,vUv-vec2(texel.x,0.)).a,dv=texture2D(map,vUv+vec2(0.,texel.y)).a-texture2D(map,vUv-vec2(0.,texel.y)).a;
+  float pole=max(.15,sqrt(1.-pow(dot(N,up),2.)));N=normalize(N-bump*(du/pole*T+dv*B));}
+ float nl=dot(N,sun),g=dot(normalize(vN),sun);float day=smoothstep(-.06,.12,g);float lit=max(nl,0.)*day;vec3 col=m.rgb;
+ if(earth>.5){vec2 cu=vUv+vec2(spin,0.);vec4 c=texture2D(map2,cu);float sh=texture2D(map2,cu+vec2(.0025,.0015)).r;
+  float sea=1.-smoothstep(.05,.3,m.a);vec3 H=normalize(sun+V);float sp=pow(max(dot(normalize(vN),H),0.),90.)*sea*(1.-c.r);
+  col=mix(col*(1.-.45*sh),vec3(.97),c.r*.93);col=col*(lit*1.32+amb)+vec3(1.,.86,.62)*sp*.75*day;
+  col+=vec3(1.,.72,.38)*texture2D(map2,vUv).g*(1.-smoothstep(-.12,.06,g))*(1.-c.r*.8)*.9;}
+ else{float s=1.;if(ringOn>.5){vec3 q=vP-cen;float t=-dot(q,up)/dot(sun,up);if(t>0.){float r=length(q+sun*t)/rad;if(r>1.2&&r<2.3)s=1.-.8*texture2D(ringTex,vec2((r-1.2)/1.1,.5)).a;}}
+  col*=lit*1.25*s+amb;}
+ float f=pow(1.-max(dot(normalize(vN),V),0.),2.6);col=mix(col,atm*(day*1.15),f*atmo);
+ float limb=mix(1.,.55+.45*max(dot(normalize(vN),V),0.),step(.01,atmo)*(1.-earth));
+ gl_FragColor=vec4(col*limb*tint,1.);}`;
+const HALO_FRAG = `precision highp float;varying vec3 vN,vP;uniform vec3 sun,tint,atm;uniform float power;void main(){vec3 N=normalize(vN),V=normalize(-vP);float d=-dot(N,V);
+ float a=pow(clamp(d*power,0.,1.),2.4);float day=smoothstep(-.32,.35,dot(N,sun));gl_FragColor=vec4(atm*tint*a*day*1.25,1.);}`;
+const STAR_FRAG = `precision highp float;varying vec3 vN,vP,vL;uniform vec3 hot,cool,tint;uniform float time;${NOISE}
+ void main(){vec3 N=normalize(vN),V=normalize(-vP);float mu=max(dot(N,V),0.);float n=fbm(vL*7.+time*.03),k=fbm(vL*26.-time*.05);float sp=smoothstep(.66,.74,fbm(vL*3.2+8.));
+ vec3 c=mix(cool,hot,clamp(.25+.9*mu*(.55+.75*n)+.35*(k-.5),0.,1.));c*=1.-.6*sp;gl_FragColor=vec4(c*(.55+.6*pow(mu,.6))*tint,1.);}`;
+const RING_FRAG = `precision highp float;varying vec3 vN,vP,vL;uniform sampler2D ringTex;uniform vec3 sun,tint,cen;uniform float rad;
+ void main(){float r=length(vL.xy);vec4 t=texture2D(ringTex,vec2((r-1.2)/1.1,.5));vec3 q=vP-cen;float b=dot(q,sun);float d=length(q-sun*b)/rad;float s=b<0.?smoothstep(.97,1.02,d):1.;
+ gl_FragColor=vec4(t.rgb*(s*1.05+.03)*tint,t.a);}`;
+
+/* Visible colour of a star. shift > 1 is blueshift. */
+const BLACKBODY = `vec3 bb(float T){float t=clamp(T,900.,40000.)/100.;float r=t<=66.?1.:clamp(1.292*pow(t-60.,-.1332),0.,1.);
+ float g=t<=66.?clamp(.39*log(t)-.632,0.,1.):clamp(1.13*pow(t-60.,-.0755),0.,1.);float b=t>=66.?1.:t<=19.?0.:clamp(.543*log(t-10.)-1.196,0.,1.);return vec3(r,g,b);}`;
+/* Aberration: at speed, the direction of incoming light tilts towards the front. */
+const STARS_VERT = `attribute float mag,temp;uniform vec3 vel;uniform float beta,px,gain;varying vec3 vC;${BLACKBODY}
+ void main(){vec3 n=normalize(position);float mu=dot(n,vel),g=inversesqrt((1.-beta)*(1.+beta)),dop=g*(1.+beta*mu);vec3 side=n-vel*mu;float sl=length(side);
+ float m2=(mu+beta)/(1.+beta*mu);vec3 d=vel*m2+(sl>1e-6?side/sl:vec3(0.))*sqrt(max(0.,1.-m2*m2));
+ float f=pow(10.,-.4*mag)*pow(dop,1.6);float T=temp*dop;float vis=smoothstep(1100.,2600.,T);float b=pow(f,.42);
+ gl_PointSize=px*clamp(1.7+3.*b,1.6,9.5);vC=bb(T)*clamp(.1+b*1.7,0.,1.8)*vis*gain;gl_Position=projectionMatrix*viewMatrix*vec4(d*900.,1.);}`;
+const STARS_FRAG = `precision highp float;varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float a=exp(-r*r*5.)+.6*smoothstep(.42,.12,r);gl_FragColor=vec4(vC*a*smoothstep(1.,.75,r),1.);}`;
+const SKY_VERT = `varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*viewMatrix*vec4(position*900.,1.);}`;
+const SKY_FRAG = `precision highp float;varying vec3 vD;uniform sampler2D milky;uniform vec3 vel;uniform float beta,gain;
+ void main(){vec3 n=normalize(vD);float m=dot(n,vel);float mu=(m-beta)/(1.-beta*m);vec3 s=n-vel*m;float sl=length(s);vec3 d=vel*mu+(sl>1e-6?s/sl:vec3(0.))*sqrt(max(0.,1.-mu*mu));
+ float dop=sqrt((1.-beta)*(1.+beta))/(1.-beta*m);vec2 uv=vec2(atan(d.z,-d.x)/6.2831853,asin(clamp(d.y,-1.,1.))/3.14159265+.5);
+ vec3 c=texture2D(milky,uv,-9.).rgb;float k=clamp(pow(dop,dop<1.?3.2:1.7),0.,9.);float t=clamp(log2(max(dop,.01))*.45,-1.,1.);c*=k*mix(vec3(1.),t>0.?vec3(.62,.82,1.5):vec3(1.35,.55,.25),abs(t));gl_FragColor=vec4(min(c,vec3(.85))*gain,1.);}`;
+const MILKY = `vec3 ngp=NGPV,gc=GCV;float b=asin(clamp(dot(p,ngp),-1.,1.));float c=dot(p,gc);float wob=(fbm(p*3.)-.5)*.16;
+ float w=mix(.085,.17,smoothstep(.1,1.,c));float band=exp(-pow((b+wob*.5)/w,2.));float n=fbm(p*6.),f=fbm(p*17.);
+ float dust=smoothstep(.42,.68,fbm(p*7.+20.)+.32*exp(-pow((b+wob)/.055,2.))-.06);float I=band*(.22+.78*smoothstep(-.5,1.,c))*(.45+.9*n)*(1.-.8*dust);
+ I+=.5*exp(-pow(distance(p,gc)/.26,2.))*(1.-.75*dust);col=mix(vec3(.6,.68,.86),vec3(.95,.86,.74),smoothstep(.2,1.,c))*I*(.35+1.1*f*fbm(p*41.)*1.9)*.17+vec3(.006,.008,.013);
+ vec3 lmc=LMCV,smc=SMCV;col+=vec3(.5,.56,.66)*(exp(-pow(distance(p,lmc)/.06,2.))*.28+exp(-pow(distance(p,smc)/.035,2.))*.2)*(.4+1.2*f);h=1.;`;
+
+/* Air and ground, in metres, with the ship at the origin and "up" along -Z. */
+const AIR_FRAG = `precision highp float;varying vec3 vD;uniform float alt;uniform vec3 sun,glow;
+ void main(){vec3 d=normalize(vD);float e=-d.z;float dip=sqrt(max(0.,2.*alt/6371000.));float x=e+dip;float rho=exp(-alt/9000.);
+ float path=1./(max(x,0.)+.07+.12*exp(-max(x,0.)*9.));float dens=rho*path;float a=1.-exp(-dens*1.9);
+ float s=max(dot(d,sun),0.);vec3 zen=vec3(.1,.27,.6),hor=vec3(.66,.76,.86),warm=vec3(1.,.72,.46);
+ vec3 c=mix(zen,hor,exp(-max(x,0.)*3.4));c=mix(c,warm,pow(s,5.)*.62*exp(-max(x,0.)*2.));c+=vec3(1.,.86,.66)*(pow(s,900.)*2.+pow(s,60.)*.35);
+ gl_FragColor=vec4(c*glow,a*smoothstep(-.12,-.02,x+.06));}`;
+const GROUND_VERT = `varying vec3 vP,vW;void main(){vP=position;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const GROUND_FRAG = `precision highp float;varying vec3 vP,vW;uniform float alt;uniform vec3 sun,glow;${NOISE}
+ void main(){vec2 p=vec2(vP.x,-vP.y);float dist=length(vW);float big=fbm(vec3(p/9000.,2.)),mid=fbm(vec3(p/900.,5.)),sm=dist<9000.?fbm(vec3(p/45.,8.)):.5;
+ float coast=p.y-520.-1900.*(fbm(vec3(p.x/5200.,1.,3.))-.35)-.1*abs(p.x);float land=smoothstep(-25.,25.,-coast);
+ vec3 L=mix(vec3(.26,.27,.15),vec3(.46,.39,.25),mid);L=mix(L,vec3(.2,.24,.13),smoothstep(.45,.62,big));L*=.62+.7*sm;L=mix(L,vec3(.78,.7,.55),smoothstep(-190.,-60.,coast)*(1.-smoothstep(-20.,30.,coast)));
+ vec3 V=normalize(-vW);vec3 wn=normalize(vec3(noise(vec3(p/14.,1.))-.5,noise(vec3(p/14.,9.))-.5,-7.));vec3 S=vec3(.05,.17,.23)+vec3(1.,.85,.6)*pow(max(dot(normalize(sun+V),wn),0.),70.)*.5;S=mix(S,vec3(.1,.36,.38),1.-smoothstep(0.,700.,coast));
+ S+=.5*smoothstep(.0,1.,1.-abs(coast-18.)/16.)*noise(vec3(p/9.,4.));
+ vec3 c=mix(S,L*vec3(1.12,1.,.86),land);float r=length(p);c=mix(c,vec3(.5,.49,.47)*(.86+.2*sm),1.-smoothstep(118.,122.,r));
+ float road=1.-smoothstep(7.,8.5,abs(p.x-6.*sin(p.y/160.)));road*=step(-3500.,p.y)*step(p.y,-110.);c=mix(c,vec3(.36,.35,.34),road*.9);
+ float haze=1.-exp(-dist/mix(16000.,90000.,smoothstep(0.,30000.,alt)));c=mix(c,vec3(.72,.79,.86),haze*.92);
+ float a=(1.-smoothstep(28000.,75000.,alt))*(1.-smoothstep(90000.,148000.,r));gl_FragColor=vec4(c*glow,a);}`;
+const PLUME_FRAG = `precision highp float;varying vec2 vUv;uniform float time,power;uniform vec3 tint;${NOISE}
+ void main(){float y=1.-vUv.y;float n=noise(vec3(vUv.x*14.,y*9.-time*16.,time*3.));float a=pow(1.-y,1.7)*(.62+.6*n);float core=pow(1.-y,5.);
+ float dia=.5+.5*sin(y*46.);vec3 c=mix(vec3(1.,.36,.12),vec3(1.,.8,.55),core)+vec3(.35,.5,1.)*core*.9*dia;gl_FragColor=vec4(c*tint*a*power,1.);}`;
+/* ---------- 3. Scene: everything that is drawn in 3D ---------- */
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z), rad = d => d * Math.PI / 180, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const small = Math.min(innerWidth, innerHeight) < 620, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* Real sky: forward (-Z) is the direction of Proxima Centauri, celestial north is up. */
+const eq = (ra, dec) => { const r = rad(ra * 15), d = rad(dec); return V3(Math.cos(d) * Math.cos(r), Math.cos(d) * Math.sin(r), Math.sin(d)); };
+const SKY = (() => { const z = eq(14.495, -62.68).negate(), y = V3(0, 0, 1), f = z.clone(); y.addScaledVector(f, -y.dot(f)).normalize(); return { x: y.clone().cross(z), y, z }; })();
+const skyDir = (ra, dec) => { const e = eq(ra, dec); return V3(e.dot(SKY.x), e.dot(SKY.y), e.dot(SKY.z)).normalize(); };
+const SUN_PHI = rad(158), SUN_DIR = V3(Math.sin(ROUTE_ANGLE) * Math.cos(SUN_PHI), Math.sin(ROUTE_ANGLE) * Math.sin(SUN_PHI), -Math.cos(ROUTE_ANGLE));
+const SUN = { id: 'sun', name: 'Sun', R: 695700, show: 695700, star: true, fixed: SUN_DIR.clone().multiplyScalar(AU), emph: 0 };
+
+/* right ascension (h), declination (deg), magnitude, surface temperature (K) */
+const STARS = [6.752,-16.72,-1.46,9940,6.399,-52.7,-.74,7400,14.66,-60.83,-.27,5790,14.261,19.18,-.05,4290,18.616,38.78,.03,9600,5.278,46,.08,4970,5.242,-8.2,.13,12100,7.655,5.22,.34,6530,1.629,-57.24,.46,15000,5.919,7.41,.5,3600,14.064,-60.37,.61,25000,19.846,8.87,.76,7600,12.443,-63.1,.76,24000,4.599,16.51,.86,3900,16.49,-26.43,.96,3660,13.42,-11.16,.97,25000,7.755,28.03,1.14,4670,22.961,-29.62,1.16,8590,20.69,45.28,1.25,8500,12.795,-59.69,1.25,27000,10.139,11.97,1.4,12000,6.977,-28.97,1.5,22000,7.577,31.89,1.58,10000,17.56,-37.1,1.62,25000,12.519,-57.11,1.64,3630,5.419,6.35,1.64,22000,5.438,28.61,1.65,13600,9.22,-69.72,1.67,8800,5.604,-1.2,1.69,27000,22.137,-46.96,1.74,13900,5.679,-1.94,1.74,29000,5.533,-.3,2.23,29500,5.796,-9.67,2.07,26500,12.9,55.96,1.77,10800,11.062,61.75,1.79,4660,3.405,49.86,1.8,6350,7.14,-26.39,1.83,6390,18.403,-34.38,1.85,9960,8.375,-59.51,1.86,3800,13.792,49.31,1.86,15500,17.622,-43,1.87,7270,16.811,-69.03,1.91,4150,20.427,-56.74,1.94,17700,2.53,89.26,1.98,6000,13.399,54.93,2.04,9000,11.031,56.38,2.37,9400,11.897,53.69,2.44,9360,12.257,57.03,3.3,8600,12.252,-58.75,2.8,22000,12.356,-60.4,3.6,4100,12.692,-48.96,2.2,9000,14.111,-36.37,2.06,4980,13.665,-53.47,2.3,24000,13.926,-47.29,2.55,23000,14.592,-42.16,2.35,25700,12.62,-69.14,2.69,21000,15.919,-63.43,2.85,7170,15.315,-68.68,2.89,9300,14.699,-47.39,2.3,21000,14.708,-64.98,3.19,7500,8.159,-47.34,1.8,35000,8.745,-54.71,1.96,9000,9.133,-43.43,2.2,4000,9.285,-59.28,2.2,7500,16.006,-22.62,2.3,28000,16.836,-34.29,2.29,4560,17.708,-39.03,2.4,23000,18.921,-26.3,2.05,18500,19.043,-29.88,2.6,9000,0.438,-42.31,2.4,4440,.726,-17.99,2.04,4800,22.711,-46.88,2.1,3480,1.163,35.62,2.05,3840,.14,29.09,2.06,13000,2.065,42.33,2.1,4500,.675,56.54,2.23,4530,.945,60.72,2.4,25000,.153,59.15,2.27,7000,3.136,40.96,2.1,12500,2.12,23.46,2,4480,9.46,-8.66,1.98,4120,11.818,14.57,2.13,8500,10.333,19.84,2.2,4470,20.37,40.26,2.23,6100,19.512,27.96,3.1,4300,17.582,12.56,2.07,8000,15.578,26.71,2.23,9700,14.845,74.16,2.08,4030];
+
+const LAND = ['-168,66,-162,70,-156,71,-141,70,-128,70,-115,68,-108,68,-95,68,-94,72,-85,69,-82,67,-87,64,-94,60,-93,57,-87,56,-82,55,-80,51,-78,52,-79,55,-77,57,-78,62,-73,62,-69,59,-65,60,-62,57,-56,52,-60,50,-66,50,-65,48,-61,46,-65,44,-70,43,-70,41.5,-74,40,-76,36,-81,31,-80,26,-82,28,-84,30,-90,29.5,-97,27,-97,22,-94,18,-91,19,-90,21,-87,21,-88,16,-83,15,-83,10,-79,9,-78,8,-83,8,-87,12,-94,16,-105,20,-109,25,-113,31,-110,23,-115,30,-118,34,-124,40,-124,48,-130,54,-137,59,-147,61,-152,59,-160,55,-158,58,-165,61,-161,64',
+'-80,73,-72,71,-62,66,-66,62,-72,64,-78,66,-74,68,-85,70,-88,73','-117,73,-105,73,-102,69,-115,69','-90,76,-78,76,-62,82,-75,83,-92,81','-72,78,-60,82,-35,83.5,-18,80,-20,73,-25,70,-38,65.5,-43,60,-50,62,-54,68,-55,72,-62,76',
+'-78,8,-72,12,-62,10.5,-52,5,-50,0,-44,-2.5,-35,-6,-37,-12,-39,-17,-42,-23,-48,-26,-52,-32,-57,-35,-57,-38,-62,-39,-65,-43,-66,-47,-69,-51,-68,-55,-73,-52,-75,-47,-73,-40,-71,-30,-70,-19,-76,-14,-81,-5,-80,1,-77,5',
+'-6,35.5,10,37,11,33.5,20,31,25,32,33,31,35,28,37,21,43,12,51,12,48,5,41,-2,39,-7,41,-15,35,-20,35,-24,33,-26,32,-29,28,-33,25,-34,20,-34.8,18.3,-34,18,-32,15,-27,14,-22,12,-16,13,-8,9,-1,9,4,4,6,-4,5,-8,4.5,-13,8,-17,14,-17,21,-13,27,-9,32','49,-12,50,-16,47,-25,44,-24,44,-17',
+'-9,37,-9,43,-2,43.5,-1,46,-4,48.5,2,51,8,54,8,57,11,56,13,54,20,55,22,58,28,60,22,60.5,21,63,25,65.5,22,66,17,62,18,60,15,56,12,56,10,59,5,59,5,62,13,67,20,70,28,71,41,67,35,64,44,66,44,68,55,68.5,68,69,70,73,80,73,87,75,104,77.5,113,74,130,71,140,73,160,70,180,69,180,65,177,62,163,60,162,56,157,51,156,57,163,62,155,59,142,59,136,54,141,52,140,48,135,44,128,40,129,35.5,126,35,125,39,121,39,118,38,122,37,120,34,122,30,117,23,110,21,108,21,106,18,109,13,107,10,105,9,102,13,99,11,103,2,101,3,98,9,98,16,94,17,91,22,87,21,80,15,80,11,77,8,73,16,72,21,67,25,57,26,51,30,48,30,51,25,56,26,59,22,52,16,43,13,39,21,35,28,35,32,36,36,27,37,27,40,33,42,41,41,37,45,31,46,28,42,26,40,23,38,22,37,19,41,13,45.5,18,40,16,38,12,42,9,44,3,43,0,39.5,-2,37',
+'-5,50,1,51,0,53,-2,56,-4,58.5,-6,57,-3,54,-5,52','-10,52,-6,52,-6,55,-9,54.5','-24,65.5,-15,66.5,-14,65,-20,63.5','130,32,136,34,141,36,142,40,145,43.5,142,45,140,41,137,37,132,35','121,18,122,14,126,8,123,8,120,14','109,2,117,7,119,5,116,-4,110,-3','95,5.5,104,-2,106,-6,101,-2','106,-6,114,-7.5,114,-8.5,106,-7.5','120,1,124,1,121,-2,122,-5,119,-4','131,-1,141,-3,150,-10,144,-8,138,-8',
+'114,-22,122,-18,129,-15,132,-11.5,137,-12,136,-15,140,-17.5,142,-11,146,-19,153,-26,150,-37,144,-38.5,138,-35,131,-31.5,124,-33.5,115,-34','145,-41,148,-41,147,-43.5','173,-35,178,-38,175,-41.5,173,-39','172,-41,174,-42,169,-46.5,167,-45','80,9,82,7,80,6','-85,22,-75,20,-77,20,-83,22.7','-74,20,-69,19,-72,18',
+'-180,-78,-150,-77,-120,-74,-100,-73,-75,-73,-60,-64,-62,-74,-40,-78,-20,-73,0,-70,40,-69,70,-68,90,-66,130,-66,160,-70,170,-77,180,-78,180,-90,-180,-90'];
+
+const canvas2d = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
+const texOf = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const landTexture = () => texOf(canvas2d(2048, 1024, (g, w, h) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.filter = 'blur(3px)';
+  const poly = (s, c) => { const a = s.split(',').map(Number); g.beginPath(); for (let i = 0; i < a.length; i += 2) g.lineTo((a[i] + 180) / 360 * w, (90 - a[i + 1]) / 180 * h); g.closePath(); g.fillStyle = c; g.fill(); };
+  LAND.forEach(s => poly(s, '#fff')); poly('47,45,52,46,54,41,53,37,50,37.5,49,41', '#000');
+}));
+const RINGS = canvas2d(1024, 1, (g, w) => {
+  for (let i = 0; i < w; i++) {
+    const r = 1.2 + 1.1 * i / w, n = .5 + .5 * Math.sin(i * .7) * Math.sin(i * .23 + 1) * Math.sin(i * .071);
+    let a = r < 1.235 ? 0 : r < 1.525 ? .18 + .18 * n : r < 1.95 ? .78 + .2 * n : r < 2.025 ? .06 : r < 2.27 ? (Math.abs(r - 2.214) < .006 ? .05 : .56 + .14 * n) : 0;
+    const l = 150 + 70 * n + (r > 1.525 && r < 1.95 ? 22 : 0); g.fillStyle = `rgba(${l},${l * .9},${l * .74},${a})`; g.fillRect(i, 0, 1, 1);
+  }
+});
+
+class Stage {
+  constructor(canvas) {
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    r.autoClear = false; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15; r.setClearColor(0x030406, 1);
+    this.dpr = Math.min(devicePixelRatio || 1, 2);
+    this.space = new THREE.Scene(); this.local = new THREE.Scene(); this.cabin = new THREE.Scene();
+    this.cam = new THREE.PerspectiveCamera(60, 1, 1, 9000); this.camL = new THREE.PerspectiveCamera(60, 1, .5, 3e5); this.camC = new THREE.PerspectiveCamera(60, 1, .05, 30);
+    this.time = 0; this.head = 0; this.chase = 1; this.camU = 0; this.shift = 1;
+    this.white = V3(1, 1, 1); this.hasHalf = !!r.extensions.get('EXT_color_buffer_float') || !!r.extensions.get('EXT_color_buffer_half_float');
+    this.bakes = []; this.queue = [];
+    this.buildSky(); this.buildBodies(); this.buildShip(); this.buildGround(); this.buildCabin();
+  }
+  /* ---- textures painted on the GPU ---- */
+  bake(kind, w, code) {
+    const rt = new THREE.WebGLRenderTarget(w, w / 2, { type: this.hasHalf ? THREE.HalfFloatType : THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false });
+    rt.texture.wrapS = THREE.RepeatWrapping; rt.texture.anisotropy = 8;
+    this.land ||= landTexture();
+    const mat = new THREE.ShaderMaterial({ uniforms: { land: { value: this.land } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: BAKE_HEAD + (code || BAKES[kind]) + 'gl_FragColor=vec4(max(col,0.),h);}', depthTest: false, depthWrite: false });
+    const sc = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; sc.add(q);
+    this.queue.push(() => { this.r.setRenderTarget(rt); this.r.render(sc, this.cam); this.r.setRenderTarget(null); mat.dispose(); });
+    return rt.texture;
+  }
+  warmUp() { const f = this.queue.shift(); if (f) f(); return this.queue.length; }
+
+  buildSky() {
+    const g3 = v => `vec3(${v.x.toFixed(5)},${v.y.toFixed(5)},${v.z.toFixed(5)})`;
+    const milky = this.bake('milky', small ? 1024 : 2048, MILKY.replace('NGPV', g3(skyDir(12.857, 27.13))).replace('GCV', g3(skyDir(17.761, -28.94))).replace('LMCV', g3(skyDir(5.39, -69.75))).replace('SMCV', g3(skyDir(.877, -72.8))));
+    this.skyU = { milky: { value: milky }, vel: { value: V3(0, 0, -1) }, beta: { value: 0 }, gain: { value: 1 } };
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({ uniforms: this.skyU, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthTest: false, depthWrite: false }));
+    dome.frustumCulled = false; dome.renderOrder = -10; this.space.add(dome);
+    const pos = [], mag = [], temp = [], add = (d, m, t) => { pos.push(d.x, d.y, d.z); mag.push(m); temp.push(t); };
+    for (let i = 0; i < STARS.length; i += 4) add(skyDir(STARS[i], STARS[i + 1]), STARS[i + 2], STARS[i + 3]);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, gp = skyDir(12.857, 27.13), temps = [3600, 4300, 5000, 5900, 7200, 9500, 15000];
+    for (let i = 0; i < 9000; i++) {
+      const z = rnd() * 2 - 1, a = rnd() * 6.2832, s = Math.sqrt(1 - z * z), d = V3(s * Math.cos(a), s * Math.sin(a), z);
+      if (i % 2) d.addScaledVector(gp, -d.dot(gp) * (.55 + .4 * rnd())).normalize();
+      add(d, 2.9 + 3.9 * Math.pow(rnd(), .42), temps[Math.floor(rnd() * 7)]);
+    }
+    const field = pos.length / 3; for (let i = 0; i < 700; i++) { const a = rnd() * 6.2832, q = Math.sqrt(rnd()) * .09; add(V3(q * Math.cos(a), q * Math.sin(a), -1).normalize(), 6.2 + 2.6 * rnd(), temps[Math.floor(rnd() * 7)]); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('mag', new THREE.Float32BufferAttribute(mag, 1)); geo.setAttribute('temp', new THREE.Float32BufferAttribute(temp, 1));
+    this.starU = { vel: this.skyU.vel, beta: this.skyU.beta, px: { value: this.dpr }, gain: { value: 1 } };
+    const pts = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: this.starU, vertexShader: STARS_VERT, fragmentShader: STARS_FRAG, blending: THREE.AdditiveBlending, transparent: false, depthTest: false, depthWrite: false }));
+    pts.frustumCulled = false; pts.renderOrder = -9; geo.setDrawRange(0, field); this.showField = on => geo.setDrawRange(0, on ? field + 700 : field); this.space.add(pts);
+    this.spaceLight = new THREE.DirectionalLight(0xfff4e4, 3.2); this.space.add(this.spaceLight, this.spaceLight.target, new THREE.AmbientLight(0x9fb2d0, .9));
+  }
+
+  planet(b, kind, o = {}) {
+    const w = o.w || (small ? 1024 : 2048), map = this.bake(kind, w), g = new THREE.Group(), ringN = V3(0, 1, 0);
+    const u = { map: { value: map }, map2: { value: o.map2 || map }, ringTex: { value: o.ring || null }, sun: { value: V3(1, 0, 0) }, tint: { value: V3(1, 1, 1) }, atm: { value: V3(...(o.atm || [0, 0, 0])) }, texel: { value: new THREE.Vector2(1.2 / w, 2.4 / w) },
+      bump: { value: o.bump || 0 }, earth: { value: o.earth ? 1 : 0 }, atmo: { value: o.atmo || 0 }, spin: { value: 0 }, amb: { value: .018 }, ringOn: { value: o.ring ? 1 : 0 }, ringN: { value: ringN }, cen: { value: V3() }, rad: { value: 1 }, power: { value: o.power || 3 } };
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 64), new THREE.ShaderMaterial({ uniforms: u, vertexShader: BODY_VERT, fragmentShader: BODY_FRAG })), tilt = new THREE.Group();
+    tilt.rotation.set(o.tx || 0, 0, rad(o.tilt || 0)); ball.rotation.y = o.turn || 0; tilt.add(ball); g.add(tilt);
+    if (o.halo) { const h = new THREE.Mesh(new THREE.SphereGeometry(o.halo, 96, 48), new THREE.ShaderMaterial({ uniforms: u, vertexShader: BODY_VERT, fragmentShader: HALO_FRAG, side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); g.add(h); }
+    if (o.ring) { const m = new THREE.Mesh(new THREE.RingGeometry(1.2, 2.3, 180, 1), new THREE.ShaderMaterial({ uniforms: u, vertexShader: BODY_VERT, fragmentShader: RING_FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false })); m.rotation.x = Math.PI / 2; tilt.add(m); }
+    if (o.scale) ball.scale.set(...o.scale);
+    this.space.add(g); g.updateMatrixWorld(true); ringN.set(0, 1, 0).transformDirection(tilt.matrixWorld);
+    Object.assign(b, { g, u, ball, spin: o.spin || 0, turn: o.turn || 0, emph: 0 });
+  }
+  starBody(b, hot, cool, size) {
+    const g = new THREE.Group(), u = { hot: { value: V3(...hot) }, cool: { value: V3(...cool) }, tint: { value: V3(1, 1, 1) }, time: { value: 0 } };
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48), new THREE.ShaderMaterial({ uniforms: u, vertexShader: BODY_VERT, fragmentShader: STAR_FRAG })));
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: new THREE.Color(...hot), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }));
+    this.space.add(glow); this.space.add(g); Object.assign(b, { g, u, glow, glowSize: size, hot, emph: b.emph || 0, spin: 0 });
+  }
+  buildBodies() {
+    this.glowTex = texOf(canvas2d(256, 256, (g, w) => { const q = g.createRadialGradient(128, 128, 0, 128, 128, 128); [[0, 1], [.06, .9], [.14, .42], [.3, .15], [.6, .035], [1, 0]].forEach(([p, a]) => q.addColorStop(p, `rgba(255,255,255,${a})`)); g.fillStyle = q; g.fillRect(0, 0, w, w); }));
+    const S = small ? 512 : 1024, clouds = this.bake('clouds', small ? 1024 : 2048);
+    this.planet(byId.earth, 'earth', { map2: clouds, earth: 1, bump: .5, atm: [.36, .6, 1], atmo: .72, halo: 1.022, power: 4.6 });
+    /* Turn Earth so that the launch site, on the south coast of Africa, points along the route. */
+    { const p = this.latLon(-34.5, 20), n = V3(0, 1, 0); n.addScaledVector(p, -p.dot(n)).normalize(); const e = n.clone().cross(p);
+      const from = new THREE.Matrix4().makeBasis(e, n, p), to = new THREE.Matrix4().makeBasis(V3(0, 1, 0).cross(V3(0, 0, -1)), V3(0, 1, 0), V3(0, 0, -1));
+      byId.earth.ball.quaternion.setFromRotationMatrix(to.multiply(from.transpose())); byId.earth.u.ringN.value.set(0, 1, 0).applyQuaternion(byId.earth.ball.quaternion); }
+    this.planet(byId.moon, 'moon', { bump: .42, turn: -1.57 });
+    this.planet(byId.mars, 'mars', { bump: .3, atm: [.85, .62, .45], atmo: .3, tilt: 25, turn: -.95, spin: .006, halo: 1.012, power: 5 });
+    this.planet(byId.ceres, 'ceres', { bump: .55, w: S, turn: .8, spin: .006 });
+    this.planet(byId.jupiter, 'jupiter', { atm: [.8, .68, .52], atmo: .25, tilt: 3, turn: -1.15, spin: .01 });
+    this.planet(byId.saturn, 'saturn', { atm: [.85, .74, .52], atmo: .25, tilt: 20, tx: .32, ring: texOf(RINGS), spin: .016, w: S, scale: [1, .92, 1] });
+    this.planet(byId.uranus, 'uranus', { atm: [.7, .92, .96], atmo: .4, tilt: 98, w: S, spin: .01 });
+    this.planet(byId.neptune, 'neptune', { atm: [.5, .72, 1], atmo: .45, tilt: 28, turn: -.15, w: S, spin: .008, halo: 1.02, power: 4 });
+    this.planet(byId.pluto, 'pluto', { bump: .4, atm: [.5, .65, .9], atmo: .22, tilt: -20, turn: -.95, halo: 1.03, power: 3 });
+    this.planet(byId.oort, 'ice', { bump: .8, w: S, scale: [1, .68, .82], spin: .02, turn: 1 });
+    this.starBody(byId.proxima, [1, .56, .3], [.72, .12, .03], .5); this.starBody(SUN, [1, .95, .84], [1, .62, .22], 1);
+    /* Moons and the planet of Proxima, placed near their parents at their real distances. */
+    this.extra = [
+      { name: 'Io', p: 'jupiter', d: 421800, R: 1821.6, k: 'io', v: [-.72, .1, -.5] }, { name: 'Europa', p: 'jupiter', d: 671100, R: 1560.8, k: 'europa', v: [-.2, .26, -.9] },
+      { name: 'Ganymede', p: 'jupiter', d: 1070400, R: 2634, k: 'ganymede', v: [-.5, -.13, -.8] }, { name: 'Callisto', p: 'jupiter', d: 1882700, R: 2410, k: 'callisto', v: [-.18, -.2, -.96] },
+      { name: 'Proxima b', p: 'proxima', d: 7.26e6, R: 7000, k: 'proxb', v: [-.3, .2, -.93] },
+    ].map(m => { const P = byId[m.p], v = V3(...m.v).normalize(), b = { ...m, moon: true, big: 5, show: m.R * 5, parent: P, pos: P.pos - v.z * m.d, lx: P.lx + v.x * m.d, ly: P.ly + v.y * m.d }; this.planet(b, m.k, { w: 512, bump: .3 }); return b; });
+    this.craft(byId.iss, this.issModel()); this.craft(byId.voyager, this.voyagerModel());
+    this.all = [SUN, ...BODIES, ...this.extra];
+  }
+  latLon(lat, lon) { const a = rad(lat), o = rad(lon); return V3(Math.cos(o) * Math.cos(a), Math.sin(a), -Math.sin(o) * Math.cos(a)); }
+  craft(b, model) { const g = new THREE.Group(); g.add(model); this.space.add(g); Object.assign(b, { g, model, emph: 0, spin: .012 }); }
+  mat(color, rough = .6, metal = .1, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra }); }
+  issModel() {
+    const g = new THREE.Group(), white = this.mat(0xe4e3de, .5), grey = this.mat(0xa7a9ab, .5, .3), dark = this.mat(0x5d6064, .5, .5), gold = this.mat(0xc79a4a, .4, .5);
+    const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
+    const rod = (a, b, r, m) => { const d = V3(...b).sub(V3(...a)), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), m); o.position.set(...a).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(V3(0, 1, 0), d.normalize()); g.add(o); };
+    const cells = texOf(canvas2d(512, 128, (c, w, h) => { c.fillStyle = '#d29a4c'; c.fillRect(0, 0, w, h); for (let i = 0; i < 48; i++)for (let j = 0; j < 10; j++) { c.fillStyle = ['#8a5524', '#7c4a1f', '#96602b'][(i * 7 + j * 5) % 3]; c.fillRect(i * w / 48 + 1, j * h / 10 + 1, w / 48 - 2, h / 10 - 2); } c.fillStyle = '#e9c27c'; for (let i = 0; i <= 8; i++) c.fillRect(i * w / 8 - 1, 0, 3, h); }), true);
+    const blue = texOf(canvas2d(128, 64, (c, w, h) => { c.fillStyle = '#8f9bb8'; c.fillRect(0, 0, w, h); for (let i = 0; i < 12; i++)for (let j = 0; j < 6; j++) { c.fillStyle = (i + j) % 3 ? '#1e2f63' : '#294080'; c.fillRect(i * w / 12 + 1, j * h / 6 + 1, w / 12 - 2, h / 6 - 2); } }), true);
+    const folds = texOf(canvas2d(64, 256, (c, w, h) => { for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#f4f3ee' : '#d3d4d2'; c.fillRect(0, i * 16, w, 15); c.fillStyle = '#8b8e91'; c.fillRect(0, i * 16 + 15, w, 1); } }), true);
+    const lit = (map, k) => this.mat(0xffffff, .4, .15, { map, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: k }), P = lit(cells, .32), S = lit(blue, .4), R = lit(folds, .16);
+    const t = .022; for (const [y, z] of [[t, t], [t, -t], [-t, t], [-t, -t]]) rod([-.97, y, z], [.97, y, z], .0035, grey);
+    for (let i = 0; i < 38; i++) { const x = -.97 + i * .0511, X = Math.min(.97, x + .0511); rod([x, t, t], [X, -t, t], .0022, grey); rod([x, -t, -t], [X, t, -t], .0022, grey); rod([x, t, t], [X, t, -t], .0022, grey); rod([x, -t, -t], [x, -t, t], .0022, grey); }
+    for (const x of [-.44, -.3, -.12, .12, .3, .44]) add(new THREE.BoxGeometry(.07, .05, .05), x % .3 ? white : gold, x, 0, 0);
+    for (const x of [-.92, -.66, .66, .92]) { add(new THREE.CylinderGeometry(.026, .026, .07, 16), gold, x, 0, 0); for (const s of [-1, 1]) { for (const k of [-1, 1]) add(new THREE.PlaneGeometry(.62, .092), P, x + k * .054, .36 * s, 0, 0, 0, Math.PI / 2); rod([x, 0, 0], [x, .69 * s, 0], .005, grey); add(new THREE.BoxGeometry(.21, .014, .016), dark, x, .045 * s, 0); add(new THREE.BoxGeometry(.21, .01, .012), dark, x, .675 * s, 0); } }
+    for (const x of [-.2, .2]) for (const k of [-1, 0, 1]) add(new THREE.PlaneGeometry(.062, .34), R, x + k * .068, -.02, -.2, Math.PI / 2 - .25, 0, 0);
+    for (const x of [-.53, .53]) add(new THREE.PlaneGeometry(.06, .22), R, x, .02, -.14, Math.PI / 2 - .25, 0, 0);
+    const mod = (r, l, x, y, z, ax, m = white) => { const o = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 28), m); o.add(body); for (const e of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(e > 0 ? r * .62 : r, e > 0 ? r : r * .62, r * .5, 28), grey); c.position.y = e * (l / 2 + r * .25); o.add(c); } for (let i = 1; i < 4; i++) { const b = new THREE.Mesh(new THREE.TorusGeometry(r * 1.01, r * .045, 6, 28), grey); b.rotation.x = Math.PI / 2; b.position.y = -l / 2 + l * i / 4; o.add(b); } o.position.set(x, y, z); if (ax === 'z') o.rotation.x = Math.PI / 2; if (ax === 'x') o.rotation.z = Math.PI / 2; g.add(o); };
+    const y = -.085; mod(.04, .15, 0, y, -.02, 'z'); mod(.042, .1, 0, y, .13, 'z'); mod(.038, .19, 0, y, -.21, 'z', grey); mod(.042, .15, 0, y, .28, 'z', white); mod(.04, .13, .13, y, .28, 'x'); mod(.044, .2, -.16, y, .28, 'x'); mod(.03, .1, -.16, y + .075, .28, 'x'); mod(.036, .2, 0, y, -.42, 'z'); mod(.03, .12, 0, y - .09, -.36, 'y', grey); mod(.03, .1, 0, y + .085, .13, 'y'); mod(.028, .12, 0, y - .1, .13, 'y', gold);
+    add(new THREE.BoxGeometry(.1, .008, .1), dark, -.29, y - .02, .28); for (const s of [-1, 1]) { add(new THREE.PlaneGeometry(.24, .07), S, s * .17, y, -.42, -.2); add(new THREE.PlaneGeometry(.17, .05), S, s * .12, y - .11, -.36, -.2); }
+    rod([.06, .03, .02], [.18, .16, .1], .006, white); rod([.18, .16, .1], [.33, .08, .2], .006, white); add(new THREE.SphereGeometry(.011, 12, 8), grey, .18, .16, .1); add(new THREE.SphereGeometry(.022, 20, 14), this.mat(0x223a55, .15, .5, { emissive: 0xffd9a0, emissiveIntensity: .25 }), 0, y - .045, .06);
+    const o = new THREE.Group(); g.rotation.set(.32, -.62, .1); o.add(g); return o;
+  }
+  voyagerModel() {
+    const g = new THREE.Group(), white = this.mat(0xe9e7e0, .55, 0, { side: THREE.DoubleSide }), dark = this.mat(0x4a4845, .6, .5), gold = this.mat(0xd9a441, .3, .8, { emissive: 0x3a2405 });
+    const rod = (a, b, r, m = dark) => { const d = b.clone().sub(a), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), m); o.position.copy(a).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(V3(0, 1, 0), d.normalize()); g.add(o); };
+    const dish = []; for (let i = 0; i <= 14; i++) { const r = i / 14 * .43; dish.push(new THREE.Vector2(r, r * r * .62)); }
+    const D = new THREE.Mesh(new THREE.LatheGeometry(dish, 56), white); D.position.y = .1; g.add(D);
+    const bus = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .1, 10), this.mat(0x2c2b2a, .5, .5)); bus.position.y = .02; g.add(bus);
+    const rec = new THREE.Mesh(new THREE.CylinderGeometry(.075, .075, .02, 32), gold); rec.rotation.x = Math.PI / 2; rec.position.set(0, .02, .205); g.add(rec);
+    for (const a of [0, 2.1, 4.2]) rod(V3(Math.cos(a) * .3, .16, Math.sin(a) * .3), V3(0, .42, 0), .006); const sub = new THREE.Mesh(new THREE.CylinderGeometry(.05, .03, .05, 16), dark); sub.position.y = .42; g.add(sub);
+    rod(V3(.18, 0, 0), V3(1.05, -.22, .1), .012, white); rod(V3(-.18, 0, 0), V3(-.75, -.12, .05), .018); rod(V3(0, 0, -.1), V3(-.5, -.75, -.5), .005, white); rod(V3(0, 0, -.1), V3(.5, -.75, -.5), .005, white);
+    for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .13, 14), dark); c.position.set(-.55 - i * .15, -.08 - i * .032, .035); c.rotation.z = Math.PI / 2 + .2; g.add(c); }
+    for (const [x, y, s] of [[.62, -.1, .08], [.72, -.06, .06], [.78, -.17, .07]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(s, s, s * 1.5), white); c.position.set(x, y, .05); g.add(c); }
+    g.rotation.set(.95, .3, .35); return g;
+  }
+  /* ---- the ship: 58 m long, nose along -Z ---- */
+  buildShip() {
+    const ship = this.ship = new THREE.Group(), prof = [[3.6, -25], [4.1, -23.4], [4.35, -20], [4.35, 8], [4.2, 13], [3.75, 18], [3.0, 22.5], [2.0, 26.5], [1.05, 29], [.35, 30.2], [0, 30.6]];
+    const curve = new THREE.SplineCurve(prof.slice(3).map(p => new THREE.Vector2(...p))).getPoints(36);
+    const pts = [...prof.slice(0, 3).map(p => new THREE.Vector2(...p)), ...curve], L = new THREE.LatheGeometry(pts, 72);
+    { const p = L.attributes.position, uv = L.attributes.uv; for (let i = 0; i < p.count; i++) uv.setY(i, (p.getY(i) + 25) / 55.6); }
+    const hull = canvas2d(2048, 2048, (g, w, h) => {
+      const Y = m => h * (1 - (m + 25) / 55.6); g.fillStyle = '#e4e2da'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '70,74,80'},${.02 + .03 * ((i * 37) % 10) / 10})`; g.fillRect((i * 613) % w, (i * 389) % h, 30 + (i * 53) % 160, 20 + (i * 91) % 120); }
+      g.strokeStyle = 'rgba(40,44,50,.34)'; g.lineWidth = 2; for (let m = -22; m < 28; m += 3.4) { g.beginPath(); g.moveTo(0, Y(m)); g.lineTo(w, Y(m)); g.stroke(); }
+      for (let i = 0; i < 16; i++) { g.beginPath(); g.moveTo(i * w / 16, 0); g.lineTo(i * w / 16, h); g.stroke(); }
+      g.fillStyle = '#e8501f'; g.fillRect(0, Y(11.2), w, Y(9.6) - Y(11.2)); g.fillRect(0, Y(-19), w, Y(-20.2) - Y(-19)); g.fillStyle = '#23262b'; g.fillRect(0, Y(-20.2), w, h);
+      for (const c of [.25, .75]) { g.fillStyle = '#171b22'; for (let i = -3; i <= 3; i++) { g.beginPath(); g.roundRect(c * w + i * 74 - 25, Y(20.6), 50, 78, 16); g.fill(); } g.fillStyle = 'rgba(255,214,150,.9)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(c * w + (i - 2.5) * 84, Y(14.2), 14, 0, 7); g.fill(); }
+        g.save(); g.translate(c * w, Y(-4)); g.rotate(-Math.PI / 2); g.fillStyle = '#23262b'; g.font = '600 150px Jost, Futura, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.scale(1, .82); g.fillText('LIGHT SPEED', 0, 0); g.restore(); }
+    });
+    const map = texOf(hull, true); map.wrapS = THREE.RepeatWrapping; L.rotateX(-Math.PI / 2); ship.add(new THREE.Mesh(L, this.mat(0xffffff, .42, .12, { map })));
+    const orange = this.mat(0xe8501f, .45, .1), dark = this.mat(0x24272c, .5, .45), sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0, 14); sh.quadraticCurveTo(3, 8, 6.4, 1); sh.lineTo(6.6, -5); sh.quadraticCurveTo(3, -2.6, 0, -3); sh.closePath();
+    const fin = new THREE.ExtrudeGeometry(sh, { depth: .34, bevelEnabled: true, bevelThickness: .16, bevelSize: .16, bevelSegments: 2 }); fin.translate(3.9, -20, -.17); fin.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(fin, i % 2 ? this.mat(0xdedbd2, .5) : orange); f.rotation.z = Math.PI / 4 + i * Math.PI / 2; ship.add(f); }
+    const noz = new THREE.LatheGeometry([[.6, 0], [.8, -.7], [1.2, -1.9], [1.42, -3.1]].map(p => new THREE.Vector2(...p)), 32); noz.rotateX(-Math.PI / 2);
+    this.hot = new THREE.MeshBasicMaterial({ color: 0xffc08a, toneMapped: false }); const nozM = this.mat(0x35373b, .4, .7, { side: THREE.DoubleSide });
+    this.plumeU = { time: { value: 0 }, power: { value: 1 }, tint: { value: V3(1, 1, 1) } };
+    const pm = new THREE.ShaderMaterial({ uniforms: this.plumeU, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: PLUME_FRAG, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.plume = new THREE.Group(); this.plume.position.z = 27.6;
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI / 2 + Math.PI / 4, r = i < 4 ? 2.35 : 0, x = Math.cos(a) * r, y = Math.sin(a) * r, n = new THREE.Mesh(noz, nozM); n.position.set(x, y, 24.6); ship.add(n);
+      const d = new THREE.Mesh(new THREE.CircleGeometry(.9, 24), this.hot); d.position.set(x, y, 25.9); ship.add(d); const c = new THREE.CylinderGeometry(1.25, .12, 1, 24, 20, true); c.translate(0, -.5, 0); c.rotateX(-Math.PI / 2); const p = new THREE.Mesh(c, pm); p.position.set(x, y, 0); this.plume.add(p); }
+    ship.add(this.plume); this.flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff9a5a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false })); this.flare.position.z = 29; ship.add(this.flare);
+    this.beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false })); this.beacon.scale.setScalar(12); this.beacon.position.set(1.5, 4.6, 6); ship.add(this.beacon);
+    this.local.add(ship); this.key = new THREE.DirectionalLight(0xffe2c2, 3.4); this.key.position.copy(SUN_DIR).multiplyScalar(100); this.fill = new THREE.HemisphereLight(0xb9cdea, 0x50443a, 1); this.rim = new THREE.DirectionalLight(0x9ab6ff, .7); this.rim.position.set(60, -20, 60);
+    this.local.add(this.key, this.fill, this.rim);
+  }
+  buildGround() {
+    const G = this.ground = new THREE.Group(); G.rotation.x = -Math.PI / 2; this.local.add(G);
+    this.airU = { alt: { value: 0 }, sun: { value: SUN_DIR }, glow: { value: V3(1, 1, 1) } };
+    this.air = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ uniforms: this.airU, vertexShader: SKY_VERT, fragmentShader: AIR_FRAG, side: THREE.BackSide, blending: THREE.CustomBlending, depthTest: false, depthWrite: false })); this.air.frustumCulled = false; this.air.renderOrder = -20; this.local.add(this.air);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(150000, 96), new THREE.ShaderMaterial({ uniforms: this.airU, vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, blending: THREE.CustomBlending, depthWrite: false })); disc.rotation.x = -Math.PI / 2; disc.renderOrder = -15; disc.frustumCulled = false; G.add(disc);
+    const P = this.pad = new THREE.Group(); G.add(P); const steel = this.mat(0x8c3b26, .7, .3), grey = this.mat(0x9a9890, .85), dark = this.mat(0x3a3c40, .7, .3), white = this.mat(0xe6e4dc, .6);
+    const box = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); P.add(o); return o; };
+    const bar = (a, b, r, m) => { const d = V3(...b).sub(V3(...a)), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), m); o.position.set(...a).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(V3(0, 1, 0), d.clone().normalize()); P.add(o); };
+    box(34, 5, 34, 0, 2.5, 0, grey); box(13, 5.2, 13, 0, 2.6, 0, dark); box(60, 2, 60, 0, 1, 0, grey);
+    const tx = -17, tz = 8, s = 3.4; for (const a of [-s, s]) for (const b of [-s, s]) bar([tx + a, 5, tz + b], [tx + a, 74, tz + b], .32, steel);
+    for (let y = 5; y < 74; y += 5.75) { const c = [[-s, -s], [s, -s], [s, s], [-s, s]]; c.forEach((p, i) => { const q = c[(i + 1) % 4]; bar([tx + p[0], y, tz + p[1]], [tx + q[0], y, tz + q[1]], .16, steel); bar([tx + p[0], y, tz + p[1]], [tx + q[0], y + 5.75, tz + q[1]], .13, steel); }); }
+    this.arms = [22, 40, 54].map(y => { const a = new THREE.Group(); a.position.set(tx + s, y, tz - s); const o = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.4, 1.6), steel); o.position.x = 5.3; a.add(o); a.rotation.y = .3; P.add(a); return a; });
+    bar([tx, 74, tz], [tx, 92, tz], .22, white);
+    for (const [x, z] of [[62, 48], [-66, 52], [6, 84]]) { bar([x, 0, z], [x, 88, z], .5, white); bar([x, 88, z], [x, 100, z], .15, dark); }
+    const tank = new THREE.Mesh(new THREE.SphereGeometry(8, 32, 20), white); tank.position.set(118, 13, 66); P.add(tank); for (let i = 0; i < 6; i++) bar([118 + 6 * Math.cos(i * 1.047), 0, 66 + 6 * Math.sin(i * 1.047)], [118 + 6 * Math.cos(i * 1.047), 11, 66 + 6 * Math.sin(i * 1.047)], .4, dark);
+    box(70, 14, 30, -260, 7, 260, white); box(26, 34, 26, -310, 17, 280, white); box(46, 9, 24, 210, 4.5, 330, grey);
+    const lamp = new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffd9a0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }); for (const [x, y, z] of [[tx, 30, tz - 4], [tx, 52, tz - 4], [tx, 73, tz - 4], [24, 7, 24], [-24, 7, -24], [24, 7, -24]]) { const l = new THREE.Sprite(lamp); l.position.set(x, y, z); l.scale.setScalar(9); P.add(l); }
+    const puff = texOf(canvas2d(128, 128, (g) => { for (let i = 0; i < 46; i++) { const a = i * 2.4, r = Math.sqrt(i / 46) * 36, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, q = g.createRadialGradient(x, y, 0, x, y, 24); q.addColorStop(0, 'rgba(255,255,255,.16)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); } }), true);
+    const cumulus = [1, 2, 3].map(k => texOf(canvas2d(256, 128, g => { let q = k * 77; const R = () => (q = q * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) { const u = R(), x = 34 + u * 188, top = Math.sin(u * Math.PI) * (30 + 26 * Math.sin(u * 9 + k)), y = 92 - R() * Math.max(4, top), w = 12 + R() * 17, l = 205 + 50 * (92 - y) / 60, c = g.createRadialGradient(x, y, 0, x, y, w); c.addColorStop(0, `rgba(${l},${l},${l + 4},.3)`); c.addColorStop(1, `rgba(${l},${l},${l + 4},0)`); g.fillStyle = c; g.fillRect(0, 0, 256, 128); } }), true));
+    let seed = 3; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    this.clouds = Array.from({ length: 90 }, (_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: cumulus[i % 3], color: 0xf6efe6, transparent: true, depthWrite: false, opacity: .75, toneMapped: false })), near = i < 26, a = rnd() * 6.283, r = near ? 300 + rnd() * 2600 : 9000 + rnd() * 42000; m.position.set(Math.cos(a) * r, 3400 + rnd() * 2600, Math.sin(a) * r); const k = near ? 900 + rnd() * 1600 : 3500 + rnd() * 6500; m.scale.set(k * (2.2 + rnd()), k * .5, 1); G.add(m); return m; });
+    this.smoke = Array.from({ length: 70 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0, rotation: rnd() * 6, toneMapped: false })); m.userData = { a: rnd() * 6.283, v: 14 + rnd() * 30, d: rnd() * 5, up: rnd() }; P.add(m); return m; });
+  }
+  buildCabin() {
+    const g = this.frame = new THREE.Group(), metal = this.mat(0x59616c, .6, .15), edge = this.mat(0x22262c, .8, .1), acc = this.mat(0xe8501f, .5, .1);
+    const beam = (a, b, w, d, m) => { const v = b.clone().sub(a), o = new THREE.Mesh(new THREE.BoxGeometry(w, v.length() + w * .6, d), m), mid = a.clone().addScaledVector(v, .5), y = v.clone().normalize(), z = mid.clone().normalize(), x = y.clone().cross(z).normalize(); z.crossVectors(x, y); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); o.position.copy(mid); g.add(o); };
+    const ring = (yaw, up, dn, z) => [[-.52, up], [.52, up], [1, .34], [1, -.4], [.6, dn], [-.6, dn], [-1, -.4], [-1, .34]].map(([x, y]) => V3(x * yaw, Math.abs(y) < .5 ? y * up * 1.4 : y, z));
+    const A = ring(1.14, .72, -.6, -1.25), B = ring(1.95, 1.25, -1.1, -.35), Cc = ring(1.95, 1.25, -1.1, .9), D = ring(1.0, .7, -.7, 1.7);
+    [A, B, Cc, D].forEach((R, k) => R.forEach((p, i) => { const q = R[(i + 1) % 8]; beam(p, q, k === 0 ? .085 : .1, .1, metal); beam(p.clone().multiplyScalar(.985), q.clone().multiplyScalar(.985), .028, .1, edge); }));
+    for (let i = 0; i < 8; i++) { beam(A[i], B[i], .075, .09, metal); beam(B[i], Cc[i], .09, .09, metal); beam(Cc[i], D[i], .08, .09, metal); }
+    const plate = (pts, m) => { const geo = new THREE.BufferGeometry().setFromPoints([pts[0], pts[1], pts[2], pts[0], pts[2], pts[3]]); geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, m)); };
+    const floor = this.mat(0x1c1f24, .9, .1, { side: THREE.DoubleSide }); plate([A[4], A[5], B[5], B[4]], floor); plate([B[4], B[5], Cc[5], Cc[4]], floor); plate([Cc[4], Cc[5], D[5], D[4]], floor);
+    this.buildDash(g, beam, A, B, metal, edge, acc);
+    this.cabin.add(g); this.cabKey = new THREE.DirectionalLight(0xffe8cf, 1.6); this.cabKey.position.copy(SUN_DIR); this.cabFill = new THREE.HemisphereLight(0xa9bcda, 0x8a5a3c, 1.5); this.cabin.add(this.cabKey, this.cabFill);
+  }
+
+  buildDash(g, beam, A, B, metal, edge, acc) {
+    const put3 = (geo, m, x, y, z, aim = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (aim) o.lookAt(0, 0, 0); g.add(o); return o; };
+    const shell = this.mat(0x4a515b, .7, .1), face = this.mat(0x1a1d22, .8, .1), soft = this.mat(0x2a2521, .95, 0), glow = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+    /* hood, sloping desk and side wings */
+    const prof = new THREE.Shape(); [[-1.3, -.47], [-1.2, -.365], [-1.13, -.36], [-1.1, -.385], [-.72, -.66], [-.7, -.95], [-1.3, -.95]].forEach(([z, y], i) => prof[i ? 'lineTo' : 'moveTo'](z, y));
+    const desk = new THREE.ExtrudeGeometry(prof, { depth: 2.1, bevelEnabled: false }); desk.translate(0, 0, -1.05); desk.rotateY(-Math.PI / 2); desk.computeVertexNormals(); const D = new THREE.Mesh(desk, shell); D.scale.x = 1; g.add(D);
+    for (const s of [-1, 1]) { beam(V3(s * 1.05, -.36, -1.14), V3(s * 1.5, -.42, -.55), .1, .05, shell); beam(V3(s * 1.05, -.37, -1.12), V3(s * -.0, -.355, -1.17), .045, .05, soft); }
+    beam(V3(-1.05, -.378, -1.095), V3(1.05, -.378, -1.095), .007, .01, glow(0xff7a45));
+    const on = (x, t, lift = .006) => V3(x, -.385 - .275 * t, -1.1 + .38 * t).add(V3(0, .81 * lift, .586 * lift)), tilt = -Math.atan2(.38, .275);
+    const flat = (geo, m, x, t, lift) => { const o = new THREE.Mesh(geo, m); o.position.copy(on(x, t, lift)); o.rotation.x = tilt + .0; g.add(o); return o; };
+    this.screens = [-.85, -.51, .51, .85].map((x, i) => { flat(new THREE.PlaneGeometry(.318, .205), face, x, .235, .004); const c = canvas2d(384, 240, () => { }), t = texOf(c, true); flat(new THREE.PlaneGeometry(.3, .188), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), x, .235, .008); return { c, t, g: c.getContext('2d') }; });
+    const cols = [0xff6a35, 0x7fd6a0, 0xffd27a, 0x8fb8ff, 0xdfe3e8]; this.leds = [];
+    for (let i = 0; i < 12; i++) { const m = glow(cols[(i * 3) % 5]); flat(new THREE.BoxGeometry(.018, .012, .008), m, -.09 + (i % 6) * .036, .07 + .08 * Math.floor(i / 6), .008); this.leds.push(m); }
+    for (let i = 0; i < 26; i++) { const x = -.95 + i * .076; flat(new THREE.BoxGeometry(.03, .018, .012), i % 7 === 3 ? acc : metal, x, .8, .01); }
+    flat(new THREE.BoxGeometry(.055, .2, .004), face, 0, .55, .004); this.lever = new THREE.Group(); const st = new THREE.Mesh(new THREE.BoxGeometry(.014, .014, .075), metal), kn = new THREE.Mesh(new THREE.BoxGeometry(.075, .024, .03), acc); st.position.z = .035; kn.position.z = .08; this.lever.add(st, kn); this.lever.rotation.x = tilt; this.leverAt = on; g.add(this.lever);
+    /* bolts, grab handles and light strips on the window frame */
+    const bolt = new THREE.CylinderGeometry(.011, .011, .012, 6); bolt.rotateX(Math.PI / 2); const N = A.length; A.forEach((p, i) => { const q = A[(i + 1) % N]; for (const k of [.12, .37, .63, .88]) { const v = p.clone().lerp(q, k).multiplyScalar(.94); put3(bolt, metal, v.x, v.y, v.z); } });
+    A.forEach((p, i) => { const v = p.clone().multiplyScalar(.95); put3(new THREE.CylinderGeometry(.062, .07, .03, 8).rotateX(Math.PI / 2), metal, v.x, v.y, v.z); });
+    for (const i of [2, 7]) { const p = A[i], q = B[i], a = p.clone().lerp(q, .25).multiplyScalar(.9), b = p.clone().lerp(q, .7).multiplyScalar(.9); beam(a, b, .022, .022, acc); beam(a, p.clone().lerp(q, .25), .016, .016, edge); beam(b, p.clone().lerp(q, .7), .016, .016, edge); }
+    this.strip = glow(0xffc79a); beam(A[0].clone().multiplyScalar(.955), A[1].clone().multiplyScalar(.955), .008, .008, this.strip);
+    /* overhead switch panel */
+    for (let i = 0; i < 14; i++) for (let j = 0; j < 2; j++) put3(new THREE.BoxGeometry(.022, .034, .02), j && i % 5 === 1 ? acc : metal, -.42 + i * .065, .8 + j * .07, -1.12 + j * .05);
+    const warm = new THREE.PointLight(0xffa066, .5, 2.4, 1.6), cool = new THREE.PointLight(0x9cc4ff, .45, 2.6, 1.6); warm.position.set(0, .45, -.7); cool.position.set(0, -.25, -.75); g.add(warm, cool);
+  }
+  drawScreens(sim) {
+    const next = sim.next(), b = sim.beta, g = sim.gamma, S = this.screens, font = (k, n, w = 500) => { k.font = `${w} ${n}px Barlow,sans-serif`; };
+    const begin = (s, title) => { const k = s.g; k.fillStyle = '#071015'; k.fillRect(0, 0, 384, 240); font(k, 25); k.textAlign = 'left'; k.fillStyle = '#8fa9b5'; k.fillText(title, 18, 34); return k; };
+    { const k = begin(S[0], 'Speed'); k.lineWidth = 20; k.lineCap = 'butt'; k.strokeStyle = '#1c3039'; k.beginPath(); k.arc(192, 196, 128, Math.PI, 2 * Math.PI); k.stroke(); k.strokeStyle = '#ff7a45'; k.beginPath(); k.arc(192, 196, 128, Math.PI, Math.PI * (1 + Math.max(.004, sim.mode === 'fly' ? sim.x : throttleFor(sim.v)))); k.stroke(); k.textAlign = 'center'; k.fillStyle = '#f1efe8'; font(k, 54, 600); k.fillText(b < .001 ? sig(sim.v) : fmtPct(b).slice(0, 7), 192, 186); font(k, 25); k.fillStyle = '#8fa9b5'; k.fillText(b < .001 ? 'km/s' : '% light speed', 192, 222); }
+    { const k = begin(S[1], 'Clocks'); const dial = (x, a, c, n) => { k.strokeStyle = c; k.lineWidth = 6; k.beginPath(); k.arc(x, 122, 58, 0, 7); k.stroke(); k.lineWidth = 7; k.lineCap = 'round'; k.beginPath(); k.moveTo(x, 122); k.lineTo(x + 44 * Math.sin(a), 122 - 44 * Math.cos(a)); k.stroke(); k.textAlign = 'center'; k.fillStyle = '#d5dde1'; font(k, 26); k.fillText(n, x, 218); }; dial(104, this.handE || 0, '#5ca0ff', 'Earth'); dial(280, this.handS || 0, '#ff7a45', 'Ship'); }
+    { const k = begin(S[2], 'Distance ahead'), d = next ? Math.abs(next.pos - sim.s) : 0; for (const [y, w, c, n] of [[66, 1, '#5ca0ff', 'From Earth'], [148, 1 / g, '#ff7a45', 'On board']]) { font(k, 24); k.textAlign = 'left'; k.fillStyle = '#d5dde1'; k.fillText(n, 18, y + 16); k.textAlign = 'right'; k.fillText(g < 1.001 || w === 1 ? '100%' : nf(w * 100, 1) + '%', 366, y + 16); k.fillStyle = '#1c3039'; k.fillRect(18, y + 28, 348, 22); k.fillStyle = c; k.fillRect(18, y + 28, Math.max(3, 348 * w), 22); } }
+    { const k = begin(S[3], next ? next.name : 'No target'), d = next ? Math.abs(next.pos - sim.s) : 0; k.strokeStyle = '#1f3b46'; k.lineWidth = 3; for (const r of [28, 56, 84]) { k.beginPath(); k.arc(192, 140, r, 0, 7); k.stroke(); } k.beginPath(); k.moveTo(92, 140); k.lineTo(292, 140); k.moveTo(192, 48); k.lineTo(192, 232); k.stroke(); if (next) { const u = clamp(Math.log10(1 + d / next.show) / 7, .05, 1), a = next.side || 0; k.fillStyle = '#ff7a45'; k.beginPath(); k.arc(192 + Math.cos(a) * 84 * (1 - u), 140 - Math.sin(a) * 84 * (1 - u), 10 + 14 * (1 - u), 0, 7); k.fill(); } }
+    S.forEach(s => { s.t.needsUpdate = true; }); this.leds.forEach((m, i) => m.color.setHex([0xff6a35, 0x7fd6a0, 0xffd27a, 0x8fb8ff, 0xdfe3e8][(i * 3) % 5]).multiplyScalar(!calm && Math.sin(this.time * (.5 + i * .13) + i * 2) > .55 ? 1 : .28));
+  }
+
+  /* ---- place every object for one observer ---- */
+  tintOf(d, floor = .3) {
+    if (d <= 1) { const k = Math.max(floor, Math.pow(d, .7)); return V3(k, k * Math.pow(Math.max(d, .12), .75), k * Math.pow(Math.max(d, .1), 1.5)); }
+    const k = Math.min(1.7, Math.pow(d, .35)); return V3(k * Math.pow(d, -.6), k * Math.pow(d, -.2), k);
+  }
+  bend(d, beta, dir) {                                                   /* aberration of one direction */
+    const mu = -d.z * dir, g = gammaOf(beta), dop = g * (1 + beta * mu), m2 = (mu + beta) / (1 + beta * mu), sl = Math.hypot(d.x, d.y), k = sl > 1e-12 ? Math.sqrt(Math.max(0, 1 - m2 * m2)) / sl : 0;
+    return { dir: V3(d.x * k, d.y * k, -m2 * dir), dop };
+  }
+  place(s, beta, dir, opt) {
+    this.skyU.vel.value.set(0, 0, -dir); this.skyU.beta.value = beta;
+    for (const b of this.all) {
+      const x = b.fixed ? b.fixed.x : b.lx, y = b.fixed ? b.fixed.y : b.ly, z = b.fixed ? b.fixed.z + s : -(b.pos - s), D = Math.hypot(x, y, z), size = opt.enlarge ? (b.show || b.R) : b.R;
+      let al = Math.asin(Math.min(size / D, .999999)); if (b.emph > .001 && opt.enlarge) al = Math.hypot(al, .0075 * b.emph);
+      const q = this.bend(V3(x / D, y / D, z / D), beta, dir); al = Math.min(2 * Math.atan(Math.tan(al / 2) / q.dop), 1.55);
+      const far = 50 * Math.log2(1 + D), r = far * Math.sin(al), hide = opt.fromEarth && (b.i === 0 || b.craft || b === SUN);
+      b.g.visible = !hide && al > 1e-5; b.g.position.copy(q.dir).multiplyScalar(far); b.g.scale.setScalar(r); b.view = q.dir; b.ang = al; b.D = D;
+      const tint = beta > .003 ? this.tintOf(q.dop) : this.white;
+      if (b.u) b.u.tint.value.copy(tint);
+      if (b.u && b.u.sun) { b.u.cen.value.copy(b.g.position); b.u.rad.value = r; const p = b.parent && b.parent.star ? V3(b.parent.lx - x, b.parent.ly - y, -(b.parent.pos - s) - z) : V3(SUN.fixed.x - x, SUN.fixed.y - y, SUN.fixed.z + s - z); b.u.sun.value.copy(p.normalize()); }
+      if (b.glow) { const near = b === SUN ? .34 * Math.pow(clamp(AU / D, 1e-6, 4), .33) : .16 * Math.pow(clamp(4e6 / D, 1e-9, 3), .12) * b.emph; b.glow.visible = !hide && near > .002; b.glow.position.copy(q.dir).multiplyScalar(far * .998); b.glow.scale.setScalar(far * 2 * Math.max(near / Math.max(q.dop, .4), Math.sin(al) * 2.6)); b.glow.material.color.setRGB(b.hot[0] * tint.x, b.hot[1] * tint.y, b.hot[2] * tint.z); }
+    }
+    this.spaceLight.position.copy(SUN_DIR).multiplyScalar(10);
+  }
+  animate(sim, dt, opt) {
+    this.time += dt; const next = sim.next();
+    for (const b of this.all) {
+      if (b === next && b.spin && b.ball && b.emph < .02) b.ball.rotation.y = b.turn;
+      b.emph += ((b === next || (b.parent && b.parent === next && b.star) ? 1 : 0) - b.emph) * Math.min(1, dt * 2.5);
+      if (!calm && b.spin) { if (b.ball) b.ball.rotation.y += b.spin * dt * 1.5; else b.model.rotation.y += b.spin * dt; } if (b.star) b.u.time.value = this.time;
+    }
+    byId.earth.u.spin.value = this.time * .0004;
+    { const c = sim.nearest().body, f = c.i && Math.abs(sim.s - c.pos) < 40 * c.show ? c : next, w = f && f.lx ? -Math.sign(f.lx) * sim.dir : 1; this.side = this.side === undefined ? w : this.side + (w - this.side) * Math.min(1, dt * .9); }
+    const h = Math.max(0, sim.s) * 1000, burn = sim.mode === 'launch' ? 1 : sim.v > 0 ? .5 + .5 * sim.x : 0, power = sim.ignite || burn;
+    this.airU.alt.value = h; this.plumeU.time.value = this.time; this.plumeU.power.value = Math.min(1, power * 1.2);
+    this.plume.visible = this.flare.visible = power > .01; this.hot.color.setRGB(.15 + power, .12 + .72 * power, .1 + .5 * power); const flick = calm ? 1 : 1 + .06 * Math.sin(this.time * 41) + .04 * Math.sin(this.time * 67);
+    this.plume.children.forEach(p => p.scale.set(1 + .2 * power, 1 + .2 * power, (10 + 44 * power) * flick)); this.flare.scale.setScalar((18 + 26 * power) * flick);
+    this.head += ((sim.dir > 0 ? 0 : Math.PI) - this.head) * Math.min(1, dt * (calm ? 60 : 2.4));
+    this.ground.visible = h < 9e4; this.air.visible = h < 1.6e5; this.ground.position.z = 28.5 + h + (0); this.pad.visible = h < 6000;
+    const fade = 1 - smooth(4e4, 8e4, h); this.clouds.forEach(c => { c.material.opacity = .72 * fade; });
+    const st = sim.mode === 'launch' ? sim.lt : -1; this.arms.forEach((a, i) => { a.rotation.y = .3 + (sim.ignite || st >= 0 ? 1.1 * smooth(0, 1, st < 0 ? sim.ignite * .6 : 1) : 0) * (1 + .1 * i); });
+    this.smoke.forEach(m => { const u = m.userData, t = (sim.ignite ? sim.ignite * 1.6 : 0) + (st > 0 ? st + 1.6 : 0) - u.d; if (t <= 0 || h > 5000) { m.material.opacity = 0; return; } const r = 9 + u.v * Math.pow(t, .72); m.position.set(Math.cos(u.a) * r, 6 + u.up * 9 * Math.sqrt(t) + t, Math.sin(u.a) * r); m.scale.setScalar(16 + 13 * Math.pow(t, .8)); m.material.opacity = .9 * Math.min(1, t * 2) * (1 - smooth(9, 17, t)); });
+    this.camU += ((sim.mode === 'pad' || sim.mode === 'launch' ? 0 : 1) - this.camU) * Math.min(1, dt * 1.3); this.shift += ((sim.mode === 'pad' && !sim.ignite ? 1 : 0) - this.shift) * Math.min(1, dt * 1.6);
+    const flash = calm ? .4 : Math.pow(Math.max(0, Math.cos(this.time * Math.PI * 2)), 24); this.flash = flash;
+  }
+  look(pos, target, up) { return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, target, up)); }
+  shipCamera(look, chase, aspect, sim) {
+    const yaw = look.yaw, pitch = look.pitch, qIn = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, this.head + yaw, 0, 'YXZ')), cam = this.camL;
+    const wide = aspect < 1.1 ? 2 * Math.atan(Math.tan(rad(28)) / Math.max(aspect, .45) * 1.02) * 180 / Math.PI : 58; cam.fov = clamp(wide, 50, 84);
+    /* outside, on the pad: camera stands near the ground with the sky as "up" */
+    const a0 = Math.atan2(-130, 70) - yaw, e0 = clamp(-.075 - pitch * .7, -.13 + Math.min(1, sim.s) * -.5, 1.2), d0 = 148 * look.zoom * (aspect < 1 ? 1.12 : 1);
+    const p0 = V3(Math.cos(a0) * Math.cos(e0) * d0, Math.sin(a0) * Math.cos(e0) * d0, -Math.sin(e0) * d0), f0 = p0.clone().negate().normalize(), right = f0.clone().cross(V3(0, 0, -1)).normalize();
+    const t0 = right.clone().multiplyScalar(-34 * this.shift * (aspect > 1.1 ? 1 : 0)).add(V3(0, 0, -7 + (aspect > 1.1 ? 0 : 16) * this.shift)), q0 = this.look(p0, t0, V3(0, 0, -1));
+    const sd = this.side || 0, az = this.head + .42 * sd + yaw, el = clamp(.2 - pitch, -1.35, 1.35), d1 = 118 * look.zoom * (aspect < 1 ? 1.25 : 1), p1 = V3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(d1), f1 = p1.clone().negate().normalize(), r1 = f1.clone().cross(V3(0, 1, 0)).normalize();
+    const t1 = r1.multiplyScalar(aspect > 1.1 ? 14 * sd : 0).add(V3(0, 12, 0)), q1 = this.look(p1, t1, V3(0, 1, 0)), u = smooth(0, 1, this.camU);
+    const pO = p0.clone().lerp(p1, u), qO = q0.clone().slerp(q1, u), k = smooth(0, 1, chase);
+    cam.position.copy(pO).multiplyScalar(k); cam.quaternion.copy(qIn).slerp(qO, k);
+    const shake = calm || k > .5 ? 0 : (sim.ignite ? .3 * sim.ignite : sim.mode === 'launch' ? (1 - smooth(4, 20, sim.lt)) : 0) * .0045; if (shake) cam.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(shake * Math.sin(this.time * 47), shake * Math.sin(this.time * 39 + 1), shake * Math.sin(this.time * 31))));
+    cam.near = .5; cam.far = 3e5;
+  }
+  view(rect, H) { const { x, y, w, h } = rect; this.r.setViewport(x, H - y - h, w, h); this.r.setScissor(x, H - y - h, w, h); this.r.setScissorTest(true); this.r.clear(); }
+  sync(cam, src, aspect) { cam.fov = src.fov; cam.aspect = aspect; cam.quaternion.copy(src.quaternion); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
+  lights(t, k = 1) { this.key.color.setRGB(1 * t.x, .87 * t.y, .74 * t.z); this.key.intensity = 3.4 * k; this.fill.color.setRGB(.7 * t.x, .8 * t.y, .95 * t.z); this.fill.groundColor.setRGB(.32 * t.x, .27 * t.y, .23 * t.z); this.fill.intensity = k; this.rim.color.setRGB(.6 * t.x, .72 * t.y, 1 * t.z); this.plumeU.tint.value.copy(t); this.flare.material.color.setRGB(1 * t.x, .6 * t.y, .35 * t.z); this.beacon.material.color.setRGB(t.x, t.y, t.z); }
+  drawShipPane(rect, H, sim, look, chase, opt) {
+    if (rect.w < 2 || rect.h < 2) return; const a = rect.w / rect.h, beta = opt.relativity ? sim.beta : 0;
+    this.shipCamera(look, chase, a, sim); this.sync(this.camL, this.camL, a); this.sync(this.cam, this.camL, a); this.sync(this.camC, this.camL, a);
+    this.view(rect, H); this.starU.gain.value = this.skyU.gain.value = smooth(12, 75, sim.s); this.place(sim.s, beta, sim.dir, { enlarge: opt.enlarge }); this.r.render(this.space, this.cam);
+    this.r.clearDepth(); const out = chase > .22; this.ship.visible = out; this.ship.scale.setScalar(1); this.ship.position.set(0, 0, 0); this.ship.rotation.set(0, this.head, 0); this.beacon.material.opacity = this.flash * (sim.mode === 'pad' ? 0 : 1); this.lights(this.white);
+    this.r.render(this.local, this.camL);
+    if (chase < .05) { this.handE = (this.handE || 0) + (opt.dt || 0) * 1.6; this.handS = (this.handS || 0) + (opt.dt || 0) * 1.6 / sim.gamma; if ((this.scr = (this.scr || 0) + 1) % 4 === 1) this.drawScreens(sim); this.lever.position.copy(this.leverAt(0, .9 - .62 * sim.xt, .004)); this.r.clearDepth(); this.frame.rotation.y = this.head; this.frame.position.y = 0; this.cabKey.intensity = 1.7; this.r.render(this.cabin, this.camC); }
+  }
+  /* Earth: a camera on the ground during launch, then a telescope that follows the ship. */
+  drawEarthPane(rect, H, sim, seen, opt) {
+    if (rect.w < 2 || rect.h < 2) return; const a = rect.w / rect.h, h = Math.max(0, sim.s) * 1000, tele = h > 6.5e4 || sim.mode === 'fly' || sim.mode === 'park', cam = this.camL;
+    const g = this.ground.visible, r = this.air.visible; this.ship.visible = true; this.ship.rotation.set(0, sim.hist.length && seen.b < 0 ? Math.PI : 0, 0);
+    if (!tele) {
+      cam.position.set(-420, -640, 28.5 + h - 7); const dist = cam.position.length(); cam.quaternion.copy(this.look(cam.position, V3(0, 0, sim.mode === 'pad' ? 6 : 10), V3(0, 0, -1)));
+      cam.fov = clamp(2 * Math.atan((64 + dist * .012) / dist) * 180 / Math.PI / Math.min(1, a * 1.1), .15, 70); cam.near = Math.max(.5, dist * .01); cam.far = 3e5 + dist; this.lights(this.white);
+    } else {
+      this.ground.visible = this.air.visible = false; const k = 1 / (1 + .05 * Math.log2(1 + seen.s / 200)), d = 175 / k; cam.position.copy(V3(.52, .3, 1).normalize().multiplyScalar(d)); if (seen.b < 0) cam.position.set(cam.position.x, cam.position.y, cam.position.z);
+      cam.quaternion.copy(this.look(cam.position, V3(0, 0, 4), V3(0, 1, 0))); cam.fov = 34 / Math.min(1, a); cam.near = 1; cam.far = 3000; const dim = clamp(1 - .02 * Math.log10(1 + seen.s / 1000), .6, 1); this.lights(this.tintOf(seen.doppler, .34).multiplyScalar(dim));
+    }
+    this.view(rect, H); this.sync(cam, cam, a); this.cam.position.set(0, 0, 0);
+    if (tele) { this.cam.fov = 3.4 / Math.min(1, a); this.cam.quaternion.identity(); this.cam.aspect = a; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); } else this.sync(this.cam, cam, a);
+    this.starU.gain.value = tele ? 1.3 : smooth(12, 75, sim.s); this.skyU.gain.value = tele ? .5 : this.starU.gain.value; this.place(0, 0, 1, { enlarge: false, fromEarth: true }); this.showField(tele); this.r.render(this.space, this.cam); this.showField(false); this.r.clearDepth();
+    this.earthPhase = (this.earthPhase || 0) + (opt.dt || 0) * clamp(seen.doppler, 0, 4); this.beacon.material.opacity = calm ? .5 : Math.pow(Math.max(0, Math.cos(this.earthPhase * Math.PI * 2)), 24); const p = this.plume.visible, f = this.flare.visible; if (tele) this.plume.visible = this.flare.visible = Math.abs(seen.b) > 0;
+    this.r.render(this.local, cam); this.plume.visible = p; this.flare.visible = f; this.ground.visible = g; this.air.visible = r; this.tele = tele;
+  }
+  resize(w, h) { this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.starU.px.value = this.dpr; }
+  portrait(b) {                                                           /* small picture for the info card */
+    const N = 224, rt = new THREE.WebGLRenderTarget(N, N, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 50), L = new THREE.DirectionalLight(0xffffff, 4); L.position.set(-3, 2, 3); sc.add(L, new THREE.AmbientLight(0xffffff, .5));
+    const g = b.g, keep = [g.position.clone(), g.scale.clone(), g.visible]; g.visible = true; g.position.set(0, 0, -5.4); g.scale.setScalar(b.id === 'saturn' ? .5 : .95); if (b.u) { b.u.tint.value.set(1, 1, 1); if (b.u.sun) { b.u.sun.value.set(-.55, .35, .76); b.u.cen.value.copy(g.position); b.u.rad.value = g.scale.x; } }
+    sc.add(g); this.r.setScissorTest(false); this.r.setRenderTarget(rt); this.r.setClearColor(0, 0); this.r.clear(); this.r.render(sc, cam); const px = new Uint8Array(N * N * 4); this.r.readRenderTargetPixels(rt, 0, 0, N, N, px); this.r.setRenderTarget(null); this.r.setClearColor(0x030406, 1); rt.dispose();
+    this.space.add(g); g.position.copy(keep[0]); g.scale.copy(keep[1]); g.visible = keep[2];
+    return canvas2d(N, N, c => { const im = c.createImageData(N, N); for (let y = 0; y < N; y++)for (let x = 0; x < N; x++) { const i = ((N - 1 - y) * N + x) * 4, j = (y * N + x) * 4; for (let k = 0; k < 3; k++) im.data[j + k] = b.craft ? 255 * Math.pow(px[i + k] / 255, .4545) : px[i + k]; im.data[j + 3] = Math.max(px[i + 3], 0); } c.putImageData(im, 0, 0); });
+  }
+}
+/* ---------- 4. App: controls, instruments, experiments ---------- */
+const $ = id => document.getElementById(id), put = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
+const sim = new Sim(), opt = { enlarge: true, relativity: true, names: true, maths: false, sound: false };
+const look = { yaw: 0, pitch: 0, zoom: 1, ty: 0, tp: 0, tz: 1 };
+let stage, view = 'chase', frac = 1, chase = 1, tour = 0, counting = 0, tookTheme = null, cardFor = null, cardShut = null, sayUntil = 0;
+const VIEWS = [['cockpit', 'Cockpit'], ['chase', 'Outside'], ['earth', 'From Earth'], ['split', 'Split']];
+const badges = {}, seenBodies = new Set();
+const BADGES = [['launch', 'Lift-off', 'Leave the launch pad'], ['space', 'In space', 'Climb above 100 km'], ['moon', 'Past the Moon', 'Fly past our nearest neighbour'], ['parker', 'Fastest object', 'Beat the Parker Solar Probe, 192 km/s'], ['p10', '10% of light speed', '29,979 km/s'.replace(',', ' ')], ['p50', 'Half light speed', 'Earth sees you at only 33%'], ['p90', '90% of light speed', 'Time runs 2.3 times slower'], ['half', 'Half the distance', 'Go so fast that space ahead shrinks by half'], ['p99', '99% of light speed', 'Time runs 7.1 times slower'], ['giants', 'Giant planets', 'Visit Jupiter and Saturn'], ['voyager', 'Overtake Voyager 1', 'Pass our most distant spacecraft'], ['hour', 'An hour younger', 'Fall 1 hour behind Earth'], ['msg', 'Message home', 'Get a message back to Earth'], ['star', 'Another star', 'Reach Proxima Centauri'], ['home', 'Home again', 'Return to Earth from beyond the Moon']];
+function award(id) { if (badges[id]) return; badges[id] = sim.T || 1; const b = BADGES.find(b => b[0] === id); if (!tour) say('Mission log: ' + b[1], 3.5); }
+function say(t, sec = 6) { $('say').hidden = !t; $('say').firstChild.textContent = t || ''; sayUntil = t ? performance.now() + sec * 1000 : 0; }
+
+$('views').innerHTML = VIEWS.map(([k, n]) => `<button data-v="${k}" aria-pressed="false">${n}</button>`).join('');
+$('views').onclick = e => { const v = e.target.dataset.v; if (v) setView(v); };
+function setView(v) { view = v; document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); if (v === 'earth' && !tour && sim.mode !== 'pad') say(sim.v / C > .1 ? 'You see old light. The ship has already moved on.' : 'A telescope on Earth follows the ship.', 5); }
+
+/* ---- throttle ---- */
+const PRESETS = [['Airliner', .25], ['Station', 7.7], ['Apollo 10', 11.1], ['Voyager 1', 17], ['Parker', 192], ['10%', .1 * C], ['50%', .5 * C], ['90%', .9 * C], ['99%', .99 * C], ['Max', C * B_MAX], ['100%', C]];
+$('chips').innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${p[0]}</button>`).join('');
+$('chips').onclick = e => { const p = PRESETS[e.target.dataset.i]; if (!p) return; p[1] >= C ? wall() : setThrottle(throttleFor(p[1])); };
+function setThrottle(x) { ready(); sim.xt = clamp(x, 0, 1); if (sim.mode === 'park' && sim.xt > .004) sim.resume(); }
+function ready() { if (sim.mode === 'pad' || sim.mode === 'launch') skip(); }
+$('throttle').oninput = e => setThrottle(e.target.value / 1000);
+const LIKE = [[.004, 'Engines off'], [throttleFor(.2), 'Slower than an airliner'], [throttleFor(.35), 'As fast as an airliner'], [throttleFor(2), 'Faster than a rifle bullet'], [throttleFor(6.5), 'Not yet as fast as a satellite'], [throttleFor(9), 'As fast as the Space Station'], [throttleFor(14), 'As fast as Apollo 10'], [throttleFor(25), 'As fast as Voyager 1'], [throttleFor(170), 'Faster than Voyager 1'], [throttleFor(230), 'As fast as the Parker Solar Probe'], [throttleFor(.1 * C), 'Faster than anything we have built'], [throttleFor(.5 * C), 'Time on board starts to slow down'], [throttleFor(.86 * C), 'Time on board runs clearly slower'], [throttleFor(.99 * C), 'Time on board runs less than half as fast'], [.99, 'Extreme time dilation'], [2, 'The limit. You can never reach 100%']];
+
+/* ---- time warp ---- */
+const W_MAX = 3e8, warpOf = v => Math.pow(W_MAX, v / 1000), warpPos = w => clamp(1000 * Math.log(Math.max(1, w)) / Math.log(W_MAX), 0, 1000);
+$('warp').oninput = e => { sim.auto = false; sim.manual = warpOf(+e.target.value); };
+$('bAuto').onclick = () => { sim.auto = !sim.auto; if (!sim.auto) sim.manual = Math.max(1, sim.W); };
+
+/* ---- main actions ---- */
+$('bLaunch').onclick = countdown; $('bSkip').onclick = () => { skip(); setView('cockpit'); }; $('bTour0').onclick = () => startTour();
+function hideTitle() { $('title').hidden = true; $('acts').hidden = false; }
+function countdown() { if (sim.mode !== 'pad' || counting) return; hideTitle(); counting = 3.99; $('acts').hidden = true; if (view === 'cockpit' && !tour) setView('chase'); }
+function skip() { counting = 0; sim.ignite = 0; $('count').hidden = true; hideTitle(); sim.skipLaunch(); stage.camU = 1; award('launch'); award('space'); }
+$('bNext').onclick = primary;
+function primary() {
+  if (sim.mode === 'pad') return countdown(); if (sim.mode === 'launch') return skip();
+  if (sim.target) { sim.target = null; return; }
+  const n = nextStop(); if (n) fly(n);
+}
+function nextStop() { if (sim.dir < 0) return sim.next() || BODIES[0]; return sim.next() || BODIES[0]; }
+function fly(b) { hideTitle(); look.ty = look.tp = 0; if (sim.mode === 'launch' || sim.mode === 'pad') skip(); cardShut = null; sim.flyTo(b); if (view === 'earth' && !tour) return; }
+$('bBack').onclick = () => { look.ty = Math.abs(look.ty) > 1.5 ? 0 : Math.PI; look.tp = 0; if (view === 'earth') setView('cockpit'); };
+$('bTurn').onclick = () => { sim.turn(); look.ty = look.tp = 0; say(sim.dir > 0 ? 'Heading away from Earth' : 'Heading home. The ship now looks bluer from Earth.', 4); };
+$('bPause').onclick = pause; function pause() { sim.paused = !sim.paused; put('bPause', sim.paused ? 'Resume' : 'Pause'); }
+$('cx').onclick = () => { cardShut = cardFor; $('card').hidden = true; };
+$('bMore').onclick = () => { $('sheet').hidden = !$('sheet').hidden; }; $('bClose').onclick = () => { $('sheet').hidden = true; };
+
+/* ---- route map: stops are evenly spaced, the ship moves on a log scale between them ---- */
+const NODES = BODIES.map((b, i) => ({ b, at: i / (BODIES.length - 1) }));
+$('stops').innerHTML = NODES.map(n => `<button data-i="${n.b.i}" style="left:${n.at * 100}%" title="Fly to ${n.b.name}">${n.b.id === 'proxima' ? 'Proxima' : n.b.id === 'iss' ? 'Station' : n.b.name}</button>`).join('');
+$('stops').onclick = e => { const b = BODIES[e.target.dataset.i]; if (b) fly(b); };
+function mapPos(s) { s = clamp(s, 0, byId.proxima.pos); let i = 1; while (i < BODIES.length - 1 && s > BODIES[i].pos) i++; const a = BODIES[i - 1], b = BODIES[i], p = i === 1 ? 0 : a.pos, l = (x, r) => Math.log(1 + x / r), u = l(s - p, i === 1 ? 20 : a.show * 2), v = l(b.pos - s, b.show * 2); return (i - 1 + (u + v ? u / (u + v) : 0)) / (BODIES.length - 1); }
+
+/* ---- switches ---- */
+const SW = [['enlarge', 'Enlarge small objects', 'Off shows true scale: most things become points of light.'], ['relativity', 'Relativistic view', 'Light bends forward and changes colour at high speed.'], ['names', 'Names in the sky', 'Labels for objects and constellations.'], ['maths', 'Show the maths', 'The formulas, with your live numbers.'], ['sound', 'Engine sound', 'Heard only inside the ship. Space has no air to carry sound.']];
+$('sws').innerHTML = SW.map(([k, n, d]) => `<label class="sw" for="sw-${k}"><span>${n}<small>${d}</small></span><input type="checkbox" role="switch" id="sw-${k}" ${opt[k] ? 'checked' : ''}></label>`).join('');
+SW.forEach(([k]) => $('sw-' + k).onchange = e => { opt[k] = e.target.checked; $('maths').hidden = !opt.maths; if (k === 'sound') sound(opt.sound); });
+
+/* ---- sound ---- */
+let au = null; function sound(on) {
+  if (on && !au) { try { const c = new (window.AudioContext || window.webkitAudioContext)(), n = c.createBufferSource(), buf = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = buf.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.2; } n.buffer = buf; n.loop = true; const f = c.createBiquadFilter(), g = c.createGain(), o = c.createOscillator(), og = c.createGain(); f.type = 'lowpass'; f.frequency.value = 200; g.gain.value = 0; o.type = 'sine'; o.frequency.value = 46; og.gain.value = .22; n.connect(f); f.connect(g); o.connect(og); og.connect(g); g.connect(c.destination); n.start(); o.start(); au = { c, f, g, o }; } catch (e) { say('Sound is not available in this browser.'); } }
+  if (au) au.c.resume && au.c.resume();
+}
+function mix() { if (!au) return; const t = au.c.currentTime, inside = view === 'cockpit' || view === 'split' || ((sim.s < 60) && sim.mode !== 'fly'), run = sim.mode === 'launch' ? .55 : sim.ignite ? .5 : sim.v > 0 ? .1 + .1 * sim.x : 0; au.g.gain.setTargetAtTime(opt.sound && inside && !sim.paused ? run + (view === 'cockpit' ? .025 : 0) : 0, t, .25); au.f.frequency.setTargetAtTime(sim.mode === 'launch' ? 520 : 130 + 300 * sim.x, t, .3); au.o.frequency.setTargetAtTime(40 + 46 * sim.x, t, .3); }
+
+/* ---- dialogs ---- */
+let dlgStop = null, wasPaused = false, dlgLive = false; const dlg = $('dlg');
+function open(title, html, stop) { if (!dlgLive) wasPaused = sim.paused; dlgLive = sim.paused = true; if (!dlg.open) dlg.showModal(); if (dlgStop) dlgStop(); put('dt', title); $('dbody').innerHTML = html; dlgStop = stop || null; dlg.scrollTop = 0; }
+$('dx').onclick = () => dlg.close(); dlg.onclose = () => { if (dlg.open) return; dlgLive = false; if (dlgStop) dlgStop(); dlgStop = null; sim.paused = wasPaused; }; dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
+const loop = f => { let on = true, t0 = performance.now(); const k = t => { if (on && f(Math.max(0, (t - t0) / 1000)) !== false) requestAnimationFrame(k); }; requestAnimationFrame(k); return () => { on = false; }; };
+
+function wall() {
+  open('Why you cannot reach 100%', `<p>The closer you get to the speed of light, the more energy each extra step costs. To reach 100% you would need an infinite amount. Only things without mass, such as light, travel at that speed.</p><p>Energy needed to move one kilogram, compared with 50% of light speed:</p><div>${[.5, .9, .99, .9999, .999999].map(b => { const k = (gammaOf(b) - 1) / (gammaOf(.5) - 1); return `<div class="lane me"><span>${fmtPct(b)}%</span><div><i style="width:${Math.min(100, 2 + 98 * Math.log(k) / Math.log(4600))}%"></i></div><span>${sig(k)}×</span></div>`; }).join('')}</div><p style="color:var(--dim)">The bars use a logarithmic scale. Without it, the last bar would be thousands of times longer than the first.</p><div><button class="go" id="wgo">Go to 99.9999%</button></div>`);
+  $('wgo').onclick = () => { dlg.close(); setThrottle(1); };
+}
+function race() {
+  const T = ['moon', 'mars', 'neptune', 'proxima'].map(k => byId[k]);
+  open('Race a beam of light', `<p>Your ship races light, Voyager 1 and an airliner. The race is replayed so that your ship always arrives after 6 seconds.</p><div class="form"><label for="rT">Finish line<select id="rT">${T.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}</select></label><label for="rV">Your speed<select id="rV">${[[192, 'Parker probe, 192 km/s'], [.1 * C, '10% of light speed'], [.5 * C, '50% of light speed'], [.9 * C, '90% of light speed'], [.99 * C, '99% of light speed']].map((v, i) => `<option value="${v[0]}" ${i === 2 ? 'selected' : ''}>${v[1]}</option>`).join('')}</select></label><button class="go" id="rGo">Start the race</button></div><div id="rL"></div>`);
+  let stop = null; const go = () => { if (stop) stop(); const b = byId[$('rT').value], v = +$('rV').value, L = [['Light', C], ['Your ship', v], ['Voyager 1', 17], ['Airliner', .25]]; $('rL').innerHTML = L.map((l, i) => `<div class="lane ${i === 1 ? 'me' : ''}"><span>${l[0]}</span><div><i></i></div><span></span></div>`).join(''); const R = [...$('rL').children], tS = b.along / v; stop = dlgStop = loop(t => { const T = t / 6 * tS; L.forEach((l, i) => { const p = Math.min(1, T * l[1] / b.along); R[i].querySelector('i').style.width = p * 100 + '%'; R[i].lastChild.textContent = p >= 1 || t > 7 ? fmtTime(b.along / l[1]) : '…'; }); return t < 7.2; }); };
+  $('rGo').onclick = go; go();
+}
+function twins() {
+  open('The twin experiment', `<p>Two people say goodbye. One stays on Earth. The other flies to Proxima Centauri and straight back. Who is older when they meet again?</p><div class="form"><label for="t1">Age of the one on Earth<input type="number" id="t1" min="1" max="100" value="12"></label><label for="t2">Age of the traveller<input type="number" id="t2" min="1" max="100" value="12"></label><label for="t3">Speed<select id="t3"><option value=".5">50% of light speed</option><option value=".9">90%</option><option value=".99" selected>99%</option><option value=".9999">99.99%</option></select></label><button class="go" id="tGo">Fly there and back</button></div><canvas id="trip"></canvas><div class="ages"><div><span>On Earth</span><strong id="a1">12</strong><span id="a1n"></span></div><div><span>Traveller</span><strong id="a2">12</strong><span id="a2n"></span></div></div><p id="tR">Press the button to start the trip.</p>`);
+  let stop = null; const c = $('trip'), draw = p => { const w = c.clientWidth, h = 70, q = Math.min(devicePixelRatio, 2); c.width = w * q; c.height = h * q; const g = c.getContext('2d'); g.scale(q, q); const x0 = 30, x1 = w - 30, x = p < .5 ? p * 2 : 2 - p * 2, X = x0 + (x1 - x0) * x; g.strokeStyle = '#444a52'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, 30); g.lineTo(x1, 30); g.stroke(); g.fillStyle = '#5ca0ff'; g.beginPath(); g.arc(x0, 30, 10, 0, 7); g.fill(); g.fillStyle = '#ff7a4a'; g.beginPath(); g.arc(x1, 30, 7, 0, 7); g.fill(); g.fillStyle = '#a9adb3'; g.font = '14px Barlow,sans-serif'; g.textAlign = 'left'; g.fillText('Earth', 12, 62); g.textAlign = 'right'; g.fillText('Proxima Centauri', w - 6, 62); const s = p < .5 ? 1 : -1; g.fillStyle = '#f1efe8'; g.beginPath(); g.moveTo(X + 13 * s, 30); g.lineTo(X - 9 * s, 23); g.lineTo(X - 9 * s, 37); g.fill(); }; draw(0);
+  $('tGo').onclick = () => { if (stop) stop(); const a = clamp(+$('t1').value || 1, 1, 100), b = clamp(+$('t2').value || 1, 1, 100), v = +$('t3').value, E = 2 * 4.2465 / v, S = E / gammaOf(v); stop = dlgStop = loop(t => { const p = Math.min(1, t / 6); draw(p); $('a1').textContent = (a + E * p).toFixed(1); $('a2').textContent = (b + S * p).toFixed(1); $('a1n').textContent = nf(E * p, 1) + ' years passed'; $('a2n').textContent = nf(S * p, 1) + ' years passed'; $('tR').textContent = p < 1 ? (p < .5 ? 'On the way out…' : 'On the way back…') : `The traveller aged ${nf(E - S, 1)} years less. This is not a trick of the clocks: the traveller's body really is younger. The traveller is the one who turned around, so the two trips are not the same.`; return p < 1; }); };
+}
+const D1G = (() => { const a = 1.032, d = 4.2465 / 2, g = 1 + a * d; return { ship: 2 * Math.acosh(g) / a, earth: 2 * Math.sqrt(g * g - 1) / a }; })();
+const WHATIF = [
+  ['What if you drove to the Moon?', `At 100 km/h, without a break, it takes <b>${nf(384400 / 100 / 24)} days</b>. That is more than five months of driving.`],
+  ['What if you flew to the Sun in an airliner?', `At 900 km/h you need about <b>${nf(AU / 900 / 24 / 365.25)} years</b>. You would finish school on the way.`],
+  ['What if the Sun switched off?', `You would not know for <b>${nf(AU / C / 60, 1)} minutes</b>. The last sunlight would still be on its way to you.`],
+  ['What if you phoned someone on Mars?', `At the distance on this route, your "hello" takes ${nf(byId.mars.along / C / 60)} minutes to arrive. You would hear the reply after <b>${nf(2 * byId.mars.along / C / 60)} minutes</b>.`],
+  ['What if Earth were a marble?', `With Earth 1.5 cm wide, the Moon is ${nf(384400 / 12742 * 1.5)} cm away. Proxima Centauri is about <b>${nf(4.2465 * LY / 12742 * 1.5e-5 / 1000)} thousand km</b> away, more than once around the real Earth.`],
+  ['What if Voyager 1 flew to Proxima Centauri?', `It is not going there, but at its speed of 17 km/s the trip would take about <b>${nf(Math.round(4.2465 * LY / 17 / YEAR / 1000))} thousand years</b>.`],
+  ['What if a ship could accelerate for years?', `Speed up at 1g for half the way, so you feel your normal weight, then slow down at 1g. You reach Proxima Centauri in <b>${nf(D1G.ship, 1)} years</b> on board, while ${nf(D1G.earth, 1)} years pass on Earth.`],
+  ['What if you shrank the trip to one day?', `Take one day as the time light needs to reach Proxima Centauri. On that scale, light passes the Moon after ${fmtTime(384400 / (4.2465 * LY) * DAY)} and Neptune after <b>${fmtTime(byId.neptune.along / (4.2465 * LY) * DAY)}</b>. The rest of the day is empty space.`]];
+let wi = 0; function whatif() { const w = WHATIF[wi % WHATIF.length]; open(w[0], `<p style="font-size:21px;line-height:1.45">${w[1]}</p><div class="row"><span style="color:var(--dim)">${wi % WHATIF.length + 1} of ${WHATIF.length}</span><button class="go" id="wn">Next question</button></div>`); $('wn').onclick = () => { wi++; whatif(); }; }
+function shrink() {
+  open('The shrinking distance', `<p>When you fly very fast, time on board slows down. But the crew feels nothing odd: their clocks look normal to them. So how can they reach a star over 4 light-years away in a few months? For them, <b>the distance itself is shorter</b>. This is called length contraction.</p><label for="sv">Speed: <b id="svt"></b><input type="range" id="sv" min="500" max="1000" value="770"></label><canvas id="ruler"></canvas><dl class="dl" id="sr"></dl><p id="sx"></p><p style="color:var(--dim)">Only lengths along the direction of flight shrink. The ship keeps its full width. The ship is drawn far too large here, so that you can see it. On board, nothing looks squashed, because you move together with the ship.</p>`);
+  const c = $('ruler'), LYS = 4.2465, draw = () => {
+    const x = $('sv').value / 1000, b = speedAt(x) / C, g = gammaOf(b), w = c.clientWidth, h = 210, q = Math.min(devicePixelRatio, 2); c.width = w * q; c.height = h * q; const k = c.getContext('2d'); k.scale(q, q); $('sv').style.setProperty('--p', (x - .5) * 200 + '%');
+    put('svt', fmtPct(b) + '% of light speed'); const x0 = 22, full = w - 44, row = (y, len, ship, name, col) => { k.fillStyle = '#a9adb3'; k.font = '15px Barlow,sans-serif'; k.textAlign = 'left'; k.fillText(name, 12, y - 34); k.strokeStyle = col; k.lineWidth = 3; k.beginPath(); k.moveTo(x0, y); k.lineTo(x0 + len, y); k.stroke(); k.lineWidth = 1; for (let i = 0; i <= 4; i++) { const X = x0 + len * i / LYS; k.beginPath(); k.moveTo(X, y); k.lineTo(X, y + 8); k.stroke(); }
+      k.fillStyle = '#5ca0ff'; k.beginPath(); k.arc(x0, y, 9, 0, 7); k.fill(); k.fillStyle = '#ff7a4a'; k.beginPath(); k.arc(x0 + len, y, 7, 0, 7); k.fill(); const L = 64 * ship, X = x0 + 16; k.fillStyle = '#f1efe8'; k.beginPath(); k.moveTo(X, y - 27); k.lineTo(X + L * .7, y - 27); k.quadraticCurveTo(X + L * .92, y - 25, X + L, y - 20); k.quadraticCurveTo(X + L * .92, y - 15, X + L * .7, y - 13); k.lineTo(X, y - 13); k.fill(); k.fillStyle = '#ff6a35'; k.fillRect(X, y - 30, L * .16, 20); };
+    row(58, full, 1 / g, 'Measured from Earth: long way, short ship', '#5ca0ff'); row(158, full / g, 1, 'Measured on board: short way, normal ship', '#ff6a35');
+    $('sr').innerHTML = [['Way to Proxima Centauri, from Earth', '4.25 light-years'], ['The same way, measured on board', nf(LYS / g, g > 20 ? 4 : 2) + ' light-years'], ['Length of the ship, from Earth', nf(58 / g, g > 20 ? 2 : 1) + ' of 58 metres'], ['Trip time on Earth', fmtTime(LYS / b * YEAR)], ['Trip time on board', fmtTime(LYS / b / g * YEAR)]].map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
+    put('sx', `Both sides agree that the crew ages ${fmtTime(LYS / b / g * YEAR)}. Earth says: their clock ran slow. The crew says: our way was shorter.`);
+  }; $('sv').oninput = draw; draw();
+}
+function message() {
+  if (sim.mode === 'pad' || sim.mode === 'launch') { skip(); }
+  open('Send a message home', `<p>A radio message travels at the speed of light. From here it needs <b>${fmtTime(sim.s / C)}</b> to reach Earth.</p><label for="mt" style="display:grid;gap:6px">Your message<input type="text" id="mt" maxlength="80" value="Hello Earth, the view is amazing!"></label><p style="color:var(--dim)">Watch the yellow dot on the route map. If the ship is parked, time speeds up until the message arrives.</p><div><button class="go" id="ms">Send</button></div>`);
+  $('ms').onclick = () => { sim.send($('mt').value.trim() || 'Hello'); dlg.close(); say('Message sent. It travels at light speed, and no faster.', 4); };
+}
+const QUIZ = [
+  ['moon', 'How long does light take to get from the Moon to Earth?', ['About 1.3 seconds', 'About 8 minutes', 'It arrives instantly'], 'The Moon is 384 400 km away, and light covers almost 300 000 km each second.'],
+  ['ceres', 'What did the asteroid belt look like?', ['Almost completely empty', 'Packed with tumbling rocks', 'A solid ring'], 'Films show it full of rocks, but large asteroids are usually about a million kilometres apart.'],
+  ['jupiter', 'What is the Great Red Spot?', ['A storm wider than Earth', 'A volcano', 'The shadow of a moon'], 'Jupiter has no solid surface to hold a volcano. The spot is a giant storm.'],
+  ['saturn', 'How thick are the main rings of Saturn in most places?', ['About 10 metres', 'About 10 000 km', 'As thick as Earth'], 'They are very wide, but as thin as a three-storey building is high.'],
+  ['voyager', 'How far away was Voyager 1?', ['About one light-day', 'About one light-year', 'About one light-second'], 'After almost 50 years of flight, light still covers that distance in about a day.'],
+  ['proxima', 'Can you see Proxima Centauri from Earth without a telescope?', ['No, it is too faint', 'Yes, it is the brightest star', 'Only from the Moon'], 'It is a small red dwarf. The nearest star is not the brightest one.'],
+  ['p50', 'From Earth, a ship leaving at 50% of light speed seems to move at…', ['33% of light speed', '50% of light speed', '75% of light speed'], 'Light from each later position has further to travel, so the ship seems slower than it is.'],
+  ['p90', 'At very high speed, where do the stars seem to gather?', ['In front of the ship', 'Behind the ship', 'They stay in place'], 'This is aberration. Rain on a moving car does the same: it seems to come from the front.'],
+  ['', 'Why can a ship never reach 100% of light speed?', ['It would need infinite energy', 'Space has too much dust', 'Engines get too hot'], 'Each step closer to light speed costs more energy, without limit.'],
+  ['', 'On a very fast ship, what happens to its clock compared with one on Earth?', ['It ticks slower', 'It ticks faster', 'Nothing'], 'This is time dilation. Clocks on fast aircraft and satellites really do show it.'],
+  ['', 'You fly at 99% of light speed. How long is the way to Proxima Centauri, measured on board?', ['About 0.6 light-years', 'About 4.25 light-years', 'About 30 light-years'], 'This is length contraction. Distances along your direction of flight shrink to one seventh at that speed.'],
+  ['', 'Why does a ship that flies away look redder from Earth?', ['Its light waves are stretched', 'Its engine glows red', 'Dust colours the light'], 'This is redshift. When the ship flies towards you, it looks bluer.'],
+  ['', 'When you look at a distant ship from Earth, what do you see?', ['The ship as it was in the past', 'The ship as it is now', 'The ship as it will be'], 'You see light that left the ship some time ago.']];
+function quiz() {
+  const has = k => !k || badges[k] || seenBodies.has(k), order = a => a.map(v => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map(v => v[1]);
+  const on = order(QUIZ.filter(q => q[0] && has(q[0]))), gen = order(QUIZ.filter(q => !q[0])), set = order([...on.slice(0, 3), ...gen, ...on.slice(3)].slice(0, 5)); let i = 0, ok = 0;
+  const show = () => {
+    if (i >= set.length) { open(`${ok} of ${set.length} correct`, `<p>${ok === 5 ? 'Perfect. You are ready for a real mission.' : ok >= 3 ? 'Well done. Fly further to unlock questions about more places.' : 'Take another flight and look closely. The answers are all out there.'}</p><div><button class="go" id="qa">Try again</button></div>`); $('qa').onclick = quiz; return; }
+    const q = set[i], A = order(q[2]); open(q[1], `<div class="qs">${A.map(a => `<button>${a}</button>`).join('')}</div><p id="qe" style="min-height:3em"></p><div class="row"><span style="color:var(--dim)">Question ${i + 1} of ${set.length}</span><button class="go" id="qn" hidden>Next</button></div>`);
+    const B = [...document.querySelectorAll('.qs button')]; B.forEach(b => b.onclick = () => { if (!$('qn').hidden) return; const right = b.textContent === q[2][0]; if (right) ok++; B.forEach(x => { if (x.textContent === q[2][0]) x.className = 'right'; }); if (!right) b.className = 'wrong'; $('qe').textContent = (right ? 'Correct. ' : 'Not quite. ') + q[3]; $('qn').hidden = false; $('qn').focus(); }); $('qn').onclick = () => { i++; show(); };
+  }; show();
+}
+function log() { const n = Object.keys(badges).length; open('Mission log', `<p>${n} of ${BADGES.length} milestones reached. Top speed: ${fmtPct(sim.top)}% of light speed.</p><ul class="log">${BADGES.map(b => `<li class="${badges[b[0]] ? 'got' : ''}">${badges[b[0]] ? '✓ ' : ''}${b[1]}<small>${b[2]}</small></li>`).join('')}</ul><div><button id="lr">Start a new flight</button></div>`); $('lr').onclick = () => { dlg.close(); restart(); }; }
+function about() { open('About the accuracy', `<p>The distances, sizes, light travel times and clock effects are calculated from real values. These parts are simplified:</p><ul class="about">
+<li><b>One straight route.</b> Real planets are spread around the Sun. Here, each planet sits where your straight route crosses its real orbit. The distances are possible ones, but the planets are never lined up like this.</li>
+<li><b>Direction.</b> The stars are real, with Proxima Centauri straight ahead. The real planets lie in a different part of the sky.</li>
+<li><b>Instant speed changes.</b> A crew would not survive this. At a comfortable 1g it takes about a year to get close to light speed.</li>
+<li><b>No fuel, gravity or dust.</b> Real rockets need huge amounts of fuel and turn sideways to reach orbit. At these speeds even a dust grain would hit like a bomb.</li>
+<li><b>Enlarged objects.</b> The Space Station, Voyager 1 and small moons are drawn larger, and the next stop always stays visible. You can turn this off under Display.</li>
+<li><b>Length contraction.</b> The numbers are exact, but the telescope picture shows the ship at its full length. What an eye really sees at high speed also depends on light delay, which stretches and turns the image.</li>
+<li><b>Telescope.</b> No telescope could show the ship this sharply. When its light shifts into infrared, you see false colour. The flashing light on the ship shows the seen tick rate.</li>
+<li><b>Surfaces.</b> The planets are painted by code from their main features, not from photos. The Oort Cloud body and Proxima b are imagined, because nobody has photographed them.</li>
+<li><b>Voyager 1.</b> The distance is for late 2026, about one light-day.</li></ul>`); }
+const EXP = [['Guided tour', 'The whole trip in about 3 minutes', () => startTour()], ['Race a beam of light', 'Your ship, light, Voyager 1 and an airliner', race], ['The twin experiment', 'Who is older after the trip?', twins], ['The shrinking distance', 'Why a fast crew has less far to go', shrink], ['Send a message home', 'Watch it crawl back at light speed', message], ['What if?', 'Eight short thought experiments', whatif], ['Quiz', 'Five questions about your flight', quiz], ['Mission log', 'Your milestones', log], ['About the accuracy', 'What is real, and what is simplified', about]];
+$('exps').innerHTML = EXP.map((e, i) => `<button data-i="${i}">${e[0]}<small>${e[1]}</small></button>`).join('');
+$('exps').onclick = e => { const b = e.target.closest('button'); if (b) { $('sheet').hidden = true; EXP[b.dataset.i][2](); } };
+function restart() { sim.reset(); sim.ignite = 0; counting = 0; tour = 0; stage.camU = 0; stage.shift = 1; stage.head = 0; cardFor = cardShut = null; $('card').hidden = true; $('title').hidden = false; $('acts').hidden = true; look.ty = look.tp = 0; look.tz = 1; setView('chase'); say(''); }
+
+/* ---- guided tour ---- */
+async function startTour() {
+  restart(); const me = tour = performance.now(), live = () => tour === me; $('title').hidden = true; $('acts').hidden = true;
+  const until = f => new Promise(r => { const k = () => !live() ? r(false) : f() ? r(true) : requestAnimationFrame(k); k(); });
+  const hold = s => { let left = s, last = performance.now(); return until(() => { const n = performance.now(); if (!sim.paused) left -= Math.min(.1, (n - last) / 1000); last = n; return left <= 0; }); };
+  const cap = async (t, s) => { if (!live()) return; say(t, 99); await hold(s); }, go = async (id, t) => { if (!live()) return; fly(byId[id]); say(t, 99); await until(() => sim.mode === 'park'); };
+  await cap('Welcome on board. We are going to the nearest star.', 3); if (!live()) return; countdown();
+  await until(() => sim.mode === 'launch'); await cap('The engines push you upwards. You feel three times your normal weight.', 8);
+  if (live()) setView('cockpit'); await cap('The sky turns from blue to black, because the air is running out.', 8); if (live()) setView('split'); await cap('On the right is the view from Earth. You can compare the two.', 5); await until(() => sim.mode === 'fly');
+  if (live()) { setView('chase'); setThrottle(throttleFor(11.1)); } await go('moon', 'Next stop: the Moon, at the top speed of Apollo 10. The time warp skips the boring part.');
+  await cap('Light covers this distance in 1.3 seconds. At this speed we needed more than nine hours.', 7);
+  if (live()) { setView('cockpit'); look.ty = Math.PI; } await cap('Look back. Everyone you know is on that small ball.', 6); if (live()) look.ty = 0;
+  if (live()) setThrottle(throttleFor(.5 * C)); await go('jupiter', 'Now half the speed of light. We fly past Mars and the asteroid belt to Jupiter.');
+  if (live()) setView('chase'); await cap('The Great Red Spot is a storm wider than Earth.', 7);
+  if (live()) setView('split'); await cap('From Earth you still see the ship where it was. That light needs 45 minutes to get home.', 8);
+  if (live()) { setView('cockpit'); setThrottle(throttleFor(.99 * C)); sim.resume(); } await cap('99% of light speed. The stars gather in front of you and turn blue.', 9);
+  await cap('Look below the throttle. For the crew, the distance ahead has shrunk to one seventh.', 8); await go('saturn', 'Behind you, light is stretched to red, and then it fades from view.'); if (live()) setView('chase'); await cap('Saturn. The rings are 280 000 km wide, but only about 10 metres thick.', 7);
+  await go('proxima', 'Now the long jump, over four light-years. Watch the two clocks.');
+  if (live()) setView('cockpit'); await cap(`Proxima Centauri. On Earth ${nf(sim.T / YEAR, 1)} years have passed. On the ship, only ${nf(sim.tau / DAY / 30.44, 0)} months.`, 9);
+  if (live()) setView('split'); await cap('People on Earth will see you arrive only after four more years. Nothing is faster than light.', 8);
+  if (live()) { tour = 0; $('acts').hidden = false; setView('chase'); say('The ship is yours. Fly on, turn around, or open Explore.', 7); }
+}
+
+/* ---- input ---- */
+const gl = $('gl'), ptr = new Map(); let pinch = 0, moved = false;
+gl.onpointerdown = e => { gl.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); };
+gl.onpointermove = e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) look.tz = clamp(look.tz * pinch / d, .5, 2.4); pinch = d; return; } look.ty += dx * .0045; look.tp = clamp(look.tp + dy * .0036, -1.3, 1.3); };
+gl.onpointerup = gl.onpointercancel = e => { ptr.delete(e.pointerId); pinch = 0; };
+gl.ondblclick = () => { look.ty = look.tp = 0; look.tz = 1; };
+gl.addEventListener('wheel', e => { e.preventDefault(); look.tz = clamp(look.tz * Math.exp(e.deltaY * .001), .5, 2.4); }, { passive: false });
+addEventListener('keydown', e => {
+  if (dlg.open || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return; const k = e.key.toLowerCase(); let hit = true;
+  if (k === 'arrowup' || k === 'w') { if (sim.xt >= 1 && !e.repeat) wall(); else setThrottle(sim.xt + .012); } else if (k === 'arrowdown' || k === 's') setThrottle(sim.xt - .012);
+  else if ('1234'.includes(k)) setView(VIEWS[k - 1][0]); else if (k === ' ' && e.target.tagName !== 'BUTTON') { if (sim.mode === 'park') sim.resume(); else primary(); } else if (k === 'n') { const n = nextStop(); if (n) fly(n); } else if (k === 'b') $('bBack').click(); else if (k === 'p') pause(); else if (k === 'escape') { $('sheet').hidden = true; if (tour) { tour = 0; hideTitle(); say(''); } }
+  else if (k === '+' || k === '=' || k === '-') { sim.manual = clamp((sim.auto ? Math.max(1, sim.W) : sim.manual) * (k === '-' ? 1 / 3 : 3), 1, W_MAX); sim.auto = false; } else hit = false;
+  if (hit) e.preventDefault();
+});
+
+/* ---- labels in the ship view ---- */
+const tagEls = {}, sky = [['Southern Cross', skyDir(12.45, -59.6)], ['Alpha Centauri', skyDir(14.66, -60.83)], ['Orion', skyDir(5.6, -1.2)], ['Sirius', skyDir(6.752, -16.72)], ['Magellanic Cloud', skyDir(5.39, -69.75)]];
+function tag(id, dir, name, sub, w, h, cls, used) {
+  let e = tagEls[id]; const q = dir.clone().applyQuaternion(stage.camL.quaternion.clone().invert()), t = Math.tan(rad(stage.camL.fov) / 2), x = q.x / -q.z / t / (w / h), y = q.y / -q.z / t, on = q.z < -.02 && Math.abs(x) < .93 && y < .84 && y > -.8;
+  if (!e) { e = tagEls[id] = document.createElement('div'); e.className = 'tag ' + cls; e.innerHTML = '<span></span><small></small>'; $('tags').append(e); }
+  const X = (x + 1) / 2 * w + 10, Y = (1 - y) / 2 * h - 8, clash = on && used.some(u => Math.abs(u[0] - X) < 150 && Math.abs(u[1] - Y) < 38); e.hidden = !on || clash; if (e.hidden) return; used.push([X, Y]);
+  e.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px)`; if (e.firstChild.textContent !== name) e.firstChild.textContent = name; if (e.lastChild.textContent !== sub) e.lastChild.textContent = sub;
+}
+function labels(w, h) {
+  const on = opt.names && frac > .3 && sim.s > 150 && sim.mode !== 'pad'; $('tags').hidden = !on; if (!on) return; const used = [], n = sim.next(), beta = opt.relativity ? sim.beta : 0, want = new Set();
+  const body = b => { const k = b.id || b.name; if (want.has(k)) return; want.add(k); const off = clamp(b.ang * (b.id === 'saturn' ? 2.35 : 1.03), 0, .7), d = b.view.clone(); if (off > .02) { const r = V3(1, 0, 0).applyQuaternion(stage.camL.quaternion); d.addScaledVector(r, off).normalize(); } tag(k, d, b.name, fmtDist(Math.max(0, b.D - b.R)), w, h, '', used); };
+  if (chase < .5 || Math.abs(look.yaw) > .1 || true) { if (n) body(n); const c = sim.nearest().body; if (Math.abs(sim.s - c.pos) < 60 * c.show) body(c); if (sim.at && sim.mode === 'park') body(sim.at); body(BODIES[0]); if (sim.s < 40 * AU) body(SUN); if (c.id === 'jupiter' || c.id === 'proxima') stage.extra.filter(m => m.p === c.id && !(c.view.angleTo(m.view) < c.ang) && Math.abs(sim.s - c.pos) < 40 * c.show).forEach(body); }
+  if (beta < .6) sky.forEach(([k, d]) => { const v = stage.bend(d, beta, sim.dir).dir; if (stage.all.some(b => b.g.visible && b.view.angleTo(v) < b.ang + .02)) return; want.add(k); tag(k, v, k, '', w, h, 'sky', used); });
+  for (const k in tagEls) if (!want.has(k)) tagEls[k].hidden = true;
+}
+
+/* ---- info card ---- */
+const pics = {};
+function card() {
+  const { body: b } = sim.nearest(), d = Math.abs(sim.s - b.pos), show = b.i && sim.mode !== 'pad' && sim.mode !== 'launch' && d < (sim.mode === 'park' ? 12 : 26) * b.show && frac > .9;
+  if (b.i && d < 26 * b.show && sim.mode !== 'launch') { seenBodies.add(b.id); if (b.id === 'moon') award('moon'); if (b.id === 'voyager') award('voyager'); if (b.id === 'proxima') award('star'); if (seenBodies.has('jupiter') && seenBodies.has('saturn')) award('giants'); }
+  if (!show) { $('card').hidden = true; if (d > 40 * b.show) cardShut = null; return; } if (cardShut === b) return;
+  if (cardFor !== b || $('card').hidden) { cardFor = b; $('card').classList.toggle('left', b.lx * sim.dir > 0); put('cname', b.name); put('csub', b.sub || (b.star ? 'nearest star to the Sun' : b.craft ? 'spacecraft' : '')); put('cdist', fmtDist(b.along)); put('clight', fmtTime(b.along / C)); put('csize', b.id === 'iss' ? '109 metres' : b.id === 'voyager' ? '17 metres with its boom' : fmtDist(2 * b.R)); put('cfact', b.fact); pics[b.id] ||= stage.portrait(b); const g = $('cpic').getContext('2d'); g.clearRect(0, 0, 224, 224); g.drawImage(pics[b.id], 0, 0); $('card').hidden = false; }
+}
+
+/* ---- instruments ---- */
+let tick = 0;
+function instruments(seen) {
+  const b = sim.beta, g = sim.gamma; put('sPct', fmtPct(b)); put('sKm', (sim.v < 100 ? nf(sim.v, 2) : nf(sim.v)) + ' km/s'); put('sDist', fmtDist(sim.s) + ' from Earth');
+  put('like', sim.mode === 'pad' ? 'On the launch pad' : sim.mode === 'launch' ? 'Climbing' : sim.mode === 'park' ? 'Parked. Move the throttle to fly on' : LIKE.find(l => sim.x <= l[0])[1]);
+  if (document.activeElement !== $('throttle') || sim.xt * 1000 - $('throttle').value) $('throttle').value = sim.xt * 1000; $('throttle').style.setProperty('--p', sim.xt * 100 + '%');
+  put('kE', fmtClock(sim.T)); put('kS', fmtClock(sim.tau)); put('kG', fmtTime(sim.gap)); put('kW', fmtWarp(sim.paused && !dlg.open ? 0 : sim.W).replace(/^0.*|^Inf.*/, 'paused')); put('wl', sim.limited ? 'Time warp, held back' : 'Time warp');
+  const w = $('warp'), p = warpPos(sim.auto ? sim.W : sim.manual); w.value = p; w.style.setProperty('--p', p / 10 + '%'); $('bAuto').setAttribute('aria-pressed', sim.auto);
+  const nx = nextStop(); put('bNext', sim.mode === 'launch' ? 'Skip to space' : sim.target ? 'Cruise freely' : nx ? 'Fly to ' + (nx.id === 'iss' ? 'the Space Station' : nx.id === 'moon' ? 'the Moon' : nx.id === 'oort' ? 'the Oort Cloud' : nx.name) : ''); put('bBack', Math.abs(look.ty) > 1.5 ? 'Look ahead' : 'Look back');
+  const near = sim.nearest().body; document.querySelectorAll('#stops button').forEach(e => { const x = BODIES[e.dataset.i]; e.classList.toggle('on', innerWidth > 1080 ? x === near || x === nx : x === (sim.mode === 'pad' ? BODIES[0] : nx) ); });
+  $('acts').hidden = !$('title').hidden || !!tour || counting > 0; $('bTurn').hidden = $('bBack').hidden = sim.mode === 'launch';
+  const span = nx ? Math.abs(nx.pos - sim.s) : 0, nn = nx ? nx.name : ''; put('lnA', `${nn}, measured from Earth`); put('lvA', fmtDist(span)); put('lnB', `${nn}, measured on board`); put('lvB', fmtDist(span / g)); $('lbB').style.width = 100 / g + '%'; if (b > .8661) award('half');
+  if (!$('sheet').hidden) {
+    const left = nx ? Math.abs(nx.pos - sim.s) : 0; $('more').innerHTML = [['Next object', nx ? nx.name : 'none'], ['Distance to it', fmtDist(left)], ['Arrival, Earth clock', sim.v ? fmtTime(left / sim.v) : 'parked'], ['Arrival, ship clock', sim.v ? fmtTime(left / sim.v / g) : 'parked'], ['Signal delay to Earth', fmtTime(sim.s / C)], ['Distance on board', g < 1.0001 ? 'the same as from Earth' : 'shrunk to ' + nf(100 / g, 1) + '%'], ['Time dilation', g < 1.0001 ? 'too small to feel' : nf(g, 3) + '× slower'], ['Scale', opt.enlarge ? 'small objects enlarged' : 'true scale']].map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
+    if (opt.maths) { const f = (n, d = 6) => n.toFixed(d); $('maths').innerHTML = `<h3>The maths, live</h3><div>Speed as a fraction of light speed<code>β = v / c = ${f(b, 8)}</code></div><div>Lorentz factor: how much slower the ship clock really ticks<code>γ = 1 / √(1 − β²) = ${f(g)}</code></div><div>Length contraction: the distance ahead, measured on the ship<code>L = L₀ / γ = ${fmtDist(left / g)}</code></div><div>Doppler factor: how the ship's clock and light look from Earth<code>D = √((1 − β) / (1 + β)) = ${f(dopplerOf(b * sim.dir))}</code></div><div>Speed that Earth sees<code>v / (1 + β) = ${f(b / (1 + b * sim.dir) * 100, 4)}% of c</code></div><div>Light delay<code>d / c = ${fmtTime(sim.s / C)}</code></div><p style="color:var(--dim)">γ and D are not the same. Time dilation is the real difference in ageing. What a telescope sees also includes the growing light delay.</p>`; }
+  }
+  const S = $('bMore'); S.setAttribute('aria-pressed', !$('sheet').hidden);
+  if (frac < .95) {
+    put('e1', fmtTime(seen.delay)); put('e2', fmtPct(Math.abs(seen.speed)) + '% of light speed'); put('e3', nf(seen.doppler * 100, seen.doppler > .9 && seen.doppler < 1.1 ? 3 : 1) + '% speed'); const z = seen.doppler;
+    put('e4', z > 1.02 ? 'Its light is shifted to blue' : z > .985 ? 'Its colour looks normal' : z > .72 ? 'Its light is shifted to red' : z > .5 ? 'Its light is deep red' : 'Its light is infrared, shown in false colour'); put('e5', fmtDist(sim.s)); put('e6', fmtPct(b) + '% of light speed'); put('e7', nf(100 / g, b > .1 || !b ? 1 : 4) + '% speed'); put('e8', nf(58 / g, 1) + ' of 58 metres');
+    const top = Math.max(sim.s, seen.s, 1) * 1.04, p1 = seen.s / top * 100, p2 = sim.s / top * 100; $('eb1').style.left = p1 + '%'; $('eb2').style.left = p2 + '%'; $('el1').style.cssText = `top:0;left:${p1}%;transform:translateX(-${p1 > 80 ? 90 : 50}%)`; $('el2').style.cssText = `top:38px;left:${p2}%;transform:translateX(-${p2 > 80 ? 90 : 50}%)`;
+  }
+  if (b * C > 192.5) award('parker'); if (sim.x > 0) [[.0999, 'p10'], [.4999, 'p50'], [.8999, 'p90'], [.98999, 'p99']].forEach(([v, k]) => { if (b >= v) award(k); }); if (sim.gap > 3600) award('hour');
+  if (!opt.sound && !au) return; mix();
+}
+
+/* ---- main loop ---- */
+let W = 0, H = 0, last = 0, slow = 0; function size() { const r = $('stage').getBoundingClientRect(); W = Math.round(r.width); H = Math.round(r.height); if (stage && W && H) stage.resize(W, H); }
+const ro = new ResizeObserver(size); ro.observe($('stage'));
+function setPane(id, r) { const s = $(id).style; s.left = r.x + 'px'; s.top = r.y + 'px'; s.width = r.w + 'px'; s.height = r.h + 'px'; }
+function frame(now) {
+  requestAnimationFrame(frame); if (!W || !H) return; const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now;
+  if (raw < .2) { slow = slow * .97 + raw * .03; if (slow > .03 && stage.dpr > 1) { stage.dpr = Math.max(1, stage.dpr - .5); slow = .016; size(); } }
+  if (counting && !sim.paused) { counting -= dt; $('count').hidden = false; put('count', String(Math.max(1, Math.floor(counting)))); sim.ignite = clamp(1.6 - counting, 0, 1); if (counting <= 1) put('count', ''); if (counting <= .2) { counting = 0; $('count').hidden = true; sim.ignite = 0; sim.launch(); award('launch'); if (!tour) { say('Drag to look around. Switch views at the top.', 6); $('acts').hidden = false; } } }
+  sim.step(dt); const seen = sim.seen();
+  for (const e of sim.events.splice(0)) {
+    if (e.type === 'space') { award('space'); if (!tour) say('You are in space. Push the throttle, or fly to the next stop.', 7); }
+    if (e.type === 'arrive') { if (e.body.i === 0 && badges.moon) award('home'); if (!tour) say(e.body.i === 0 && !badges.moon ? 'You are still close to Earth.' : e.body.i === 0 ? `Welcome home. Earth aged ${fmtTime(sim.T)}, and you aged ${fmtTime(sim.tau)}.` : e.body.id === 'proxima' ? `You reached another star. Earth clock: ${fmtTime(sim.T)}. Your clock: ${fmtTime(sim.tau)}.` : `${e.body.name}. Trip so far: ${fmtTime(sim.T)}.`, 7); }
+    if (e.type === 'message') { award('msg'); say(`Earth received "${e.msg.text}" after ${fmtTime(e.took)}.`, 7); }
+  }
+  if (sayUntil && now > sayUntil) say('');
+  const e = Math.min(1, dt * (calm ? 60 : 5)), want = view === 'earth' ? 0 : view === 'split' ? .5 : 1; frac += (want - frac) * e; if (Math.abs(want - frac) < .002) frac = want; const wc = view === 'cockpit' || view === 'split' ? 0 : view === 'chase' ? 1 : chase; chase += (wc - chase) * Math.min(1, dt * (calm ? 60 : 3)); if (Math.abs(wc - chase) < .004) chase = wc;
+  const s = Math.min(1, dt * 9); look.yaw += (look.ty - look.yaw) * s; look.pitch += (look.tp - look.pitch) * s; look.zoom += (look.tz - look.zoom) * s;
+  opt.dt = sim.paused ? 0 : dt; stage.animate(sim, opt.dt, opt); const tall = W < H * .95, cut = Math.round((tall ? H : W) * frac), A = tall ? { x: 0, y: 0, w: W, h: cut } : { x: 0, y: 0, w: cut, h: H }, B = tall ? { x: 0, y: cut, w: W, h: H - cut } : { x: cut, y: 0, w: W - cut, h: H };
+  if (frac < 1) stage.drawEarthPane(B, H, sim, seen, { dt }); if (frac > 0) stage.drawShipPane(A, H, sim, look, chase, opt); if (frac > 0) labels(A.w, A.h);
+  setPane('paneA', A); setPane('paneB', B); $('paneA').hidden = frac <= 0; $('paneB').hidden = frac >= 1; $('stage').classList.toggle('e', frac < .95); $('split').hidden = frac <= 0 || frac >= 1; $('split').style.cssText = tall ? `left:0;right:0;height:2px;top:${cut - 1}px` : `top:0;bottom:0;width:2px;left:${cut - 1}px`; const t = stage.tele; $('paneB').classList.toggle('thin', B.w < 330 || B.h < 150); $('paneB').classList.toggle('low', B.h < 330); $('scope').style.display = $('cross').style.display = $('eBar').style.display = t ? '' : 'none'; $('eNow').style.top = $('eSeen').style.top = (tall && frac > .1 ? 10 : 66) + 'px';
+  if (++tick % 5 === 0) { instruments(seen); card(); }
+  const m = $('route').clientWidth, x = mapPos(sim.s) * m; $('mShip').style.transform = `translateX(${x}px)`; $('mSeen').style.transform = `translateX(${mapPos(seen.s) * m}px)`; $('rdone').style.width = x + 'px'; $('mMsg').hidden = !sim.msg; if (sim.msg) $('mMsg').style.transform = `translateX(${mapPos(sim.msgPos()) * m}px)`;
+}
+function boot(saved) {
+  try { if (!window.THREE) throw Error('three'); stage = new Stage(gl); } catch (err) { console.error(err); put('bootmsg', 'This page needs WebGL and could not start it. Try a recent browser with graphics acceleration turned on.'); $('bootp').hidden = true; return; }
+  size(); setView('chase'); const total = stage.queue.length;
+  const next = () => { const left = stage.warmUp(); $('bootp').value = 1 - left / total; if (left) return setTimeout(next, 0);
+    if (saved && saved.s > 200) { Object.assign(sim, { mode: 'fly', s: saved.s, x: saved.x, xt: saved.x, T: saved.T, tau: saved.tau, gap: saved.gap, hist: [{ T: saved.T - 1, s: saved.s, tau: saved.tau, b: 0 }, { T: saved.T, s: saved.s, tau: saved.tau, b: 0 }] }); Object.assign(badges, saved.badges); stage.camU = 1; hideTitle(); }
+    last = performance.now(); requestAnimationFrame(frame); $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 650); };
+  setTimeout(next, 30); window.lightSpeed = { sim, stage, look, opt, setView, fly, byId, setThrottle, throttleFor };
+}
+const hot = window.claude?.hot; hot?.snapshot(() => ({ s: sim.s, x: sim.x, T: sim.T, tau: sim.tau, gap: sim.gap, badges })); hot?.ready ? hot.ready(boot) : boot(hot?.data);
+}
+</script>
+</body>
+</html>
